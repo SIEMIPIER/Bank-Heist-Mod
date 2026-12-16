@@ -4,12 +4,20 @@ Rob the 8 bank vaults of Leonida yourself, as Lucia. Get a vault kit from Yasman
 wipe the cloud CCTV, drill the vault door in a minigame modelled on the story's heist drill, take the cash
 and get away clean.
 
+> **Requires VISE 0.6.0.** This mod does nothing without it: install VISE first and check that its own
+> scripts run.
+>
+> **Lucia only (for now).** Only Lucia can drill a vault. As Jason you can still cut the alarm and wipe the
+> CCTV, but the drill won't start.
+
 Offline single player only. A VISE Luau script plus a small VISE plugin. Contains **no game files**.
 
 ## Requirements
 
-- GTA VI **1.0.2.1** with **VISE 0.6.0** installed and working (other VISE scripts run).
+- GTA VI **1.0.2.1**.
+- **VISE 0.6.0**, installed and working (VISE's own example scripts run). The installer checks for it.
 - Windows 10/11.
+- Play as **Lucia** for the vault drill.
 
 ## Install
 
@@ -35,7 +43,7 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
    bank can raise it, and the vault stays silent.
 3. **Wipe the cloud CCTV.** Shoot the server rack (one bank has no rack: shoot its security PC).
    The panel shows *Cloud CCTV: Wiped*.
-4. **Drill the vault (Lucia only).** Stand at the vault door and press **Y** / hold **E**. Keep both needles in
+4. **Drill the vault (Lucia only - Jason can't drill yet).** Stand at the vault door and press **Y** / hold **E**. Keep both needles in
    their pink zones: **Q** and **E**, or **LT** and **RT**. Outside the zones the drill heats up and jams.
    **B** stops. When the door swings, step back.
 5. **Take the cash** with the game's own prompt and leave. With the CCTV wiped it is a clean getaway;
