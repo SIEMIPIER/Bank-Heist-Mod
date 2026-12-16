@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Jason can drill a vault too. New setting `lucia_only` (default `false`); `true` brings back the Lucia-only
+  rule.
+
 ## 0.9.1 (beta)
 
 - Fixed: Yasmani's "Buy Drill Charges" list did not open on some runner builds ("list did not open").

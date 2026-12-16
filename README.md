@@ -1,6 +1,6 @@
 # Bank Heist Mod 0.9.1 (beta)
 
-Rob the 8 bank vaults of Leonida yourself, as Lucia. Get a vault kit from Yasmani, cut the bank's alarm,
+Rob the 8 bank vaults of Leonida yourself, as Lucia or Jason. Get a vault kit from Yasmani, cut the bank's alarm,
 wipe the cloud CCTV, drill the vault door in a minigame modelled on the story's heist drill, take the cash
 and get away clean.
 
@@ -11,8 +11,8 @@ and get away clean.
 > **Requires VISE 0.6.0.** This mod does nothing without it: install VISE first and check that its own
 > scripts run.
 >
-> **Lucia only (for now).** Only Lucia can drill a vault. As Jason you can still cut the alarm and wipe the
-> CCTV, but the drill won't start.
+> **Lucia or Jason.** Either of them can drill a vault. The drill animation and the drill's position were
+> made for Lucia and are less tested on Jason; `lucia_only = true` (see Settings) brings back the Lucia-only rule.
 
 Offline single player only. A VISE Luau script plus a small VISE plugin. Contains **no game files**.
 
@@ -21,7 +21,6 @@ Offline single player only. A VISE Luau script plus a small VISE plugin. Contain
 - GTA VI **1.0.2.1**.
 - **VISE 0.6.0**, installed and working (VISE's own example scripts run). The installer checks for it.
 - Windows 10/11.
-- Play as **Lucia** for the vault drill.
 
 ## Install
 
@@ -47,7 +46,7 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
    bank can raise it, and the vault stays silent.
 3. **Wipe the cloud CCTV.** Shoot the server rack (one bank has no rack: shoot its security PC).
    The panel shows *Cloud CCTV: Wiped*.
-4. **Drill the vault (Lucia only - Jason can't drill yet).** Stand at the vault door and press **Y** / hold **E**. Keep both needles in
+4. **Drill the vault.** Stand at the vault door and press **Y** / hold **E**. Keep both needles in
    their pink zones: **Q** and **E**, or **LT** and **RT**. Outside the zones the drill heats up and jams.
    **B** stops. When the door swings, step back.
 ![The drill on the vault door: both gauges, the heat bar and the BANK JOB panel (alarm cut, CCTV wiped)](images/drilling.jpg)
@@ -60,6 +59,7 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
 Open `bin\scripts\bhm.luau` in a text editor; the settings are in the `CFG = {` block at the top
 (drill time, charge prices, minigame difficulty, sound volume ...). Save and reload scripts / restart the game.
 
+- `lucia_only = true` lets only Lucia drill, as up to 0.9.1 (the default lets Jason drill too).
 - `mapping_menu = true` turns on the **F9** mapping menu (controller: hold View + D-pad down), for fixing a
   vault spot yourself. Spots you save are kept in `bin\scripts\.data\bhm.json`.
 

@@ -19,6 +19,7 @@ local CFG = {
 	bank_radius = 45.0,            -- "in the bank": within this distance of the vault door
 	leave_radius = 120.0,          -- "left the bank" after a robbery: further than this
 	jason_model = "0xFBF1DAE41545B75D", -- Jason's model key
+	lucia_only = false,            -- true = only Lucia can drill a vault (the rule up to 0.9.1); false = Jason can drill too
 	weld_scenario = 0xA3A131C9,    -- kneel_weld_wall scenario (fallback when the drill animation does not play)
 	door_ray_length = 4.0,         -- how far ahead of the door spot to look for the vault door
 	map_key = "F9",                -- opens the mapping menu (F7 is the game's first-person switch)
@@ -1789,7 +1790,7 @@ vise.on_tick(function(dt: number)
 		if v and vd <= (v.auto_door and 2.2 or CFG.door_radius) then
 			if S.robbed[vi] then
 				lines[#lines + 1] = "Vault is open."
-			elseif is_jason(ped) then
+			elseif CFG.lucia_only and is_jason(ped) then
 				lines[#lines + 1] = "Only Lucia can drill."
 			elseif CFG.kit_required and not KIT.drill then
 				lines[#lines + 1] = "No drill - see Yasmani"
