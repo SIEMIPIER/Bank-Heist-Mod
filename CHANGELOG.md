@@ -6,6 +6,8 @@
 - Yasmani texts Lucia (in the phone's Messages app) and hands over the vault kit at his store; drill charges
   for sale at his counter. Where VISE cannot put the mod's words on the phone message (some runner builds),
   his text comes as an on-screen card instead.
+- On those runner builds Yasmani's charge list also opens as a choice screen (A / X / Y, B leaves)
+  instead of the game's list menu.
 - Cut a bank's silent alarm at the alarm box or the security PC; with the alarm cut the vault stays silent
   (bhm-alarm-guard plugin) and nobody in the bank can raise it.
 - Wipe the bank's cloud CCTV by shooting the server rack; clean getaway when the recordings are gone.

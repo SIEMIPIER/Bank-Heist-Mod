@@ -411,11 +411,27 @@ local function yas_open_list(): ()
 		end,
 		on_back = function() YAS.list = nil end,
 	})
+	local ask = string.format("What you need? You got %d charge%s left.", KIT.charges, KIT.charges == 1 and "" or "s")
 	if ok and h then
 		YAS.list = h
-		yas_say(string.format("What you need? You got %d charge%s left.", KIT.charges, KIT.charges == 1 and "" or "s"))
+		yas_say(ask)
+		return
+	end
+	log_("charges list: the game's list did not open (" .. tostring(h) .. ") - using the choice screen")
+	local opts, n = {}, math.min(3, #CFG.charge_packs)
+	for i = 1, n do
+		local pk = CFG.charge_packs[i]
+		opts[i] = string.format("%d charges  %s", pk[1], money(pk[2]))
+	end
+	local okc, hc = pcall(UI.choose, "Yasmani", ask, opts, function(i: number?)
+		YAS.list = nil
+		if i then yas_buy(i) end
+	end, { back = "Leave" })
+	if okc and hc then
+		YAS.list = hc
 	else
-		toast("Yasmani's list did not open (" .. tostring(h) .. ").")
+		YAS.list = nil
+		toast("Yasmani's list did not open (" .. tostring(hc) .. ").")
 	end
 end
 
