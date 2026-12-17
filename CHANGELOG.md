@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.99.0 (beta) - the UI overhaul
+## 0.9.9 (beta) - the UI overhaul
 
 Everything on screen now looks and works like the game's own UI.
 

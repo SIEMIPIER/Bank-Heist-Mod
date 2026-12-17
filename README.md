@@ -1,6 +1,6 @@
 ![Bank Heist Mod - rob the 8 vaults of Leonida as Lucia](images/banner.png)
 
-# Bank Heist Mod 0.99.0 (beta)
+# Bank Heist Mod 0.9.9 (beta)
 
 Rob the 8 bank vaults of Leonida yourself, as Lucia. Get a vault kit from Yasmani, cut the bank's alarm,
 wipe the cloud CCTV, drill the vault door in a minigame modelled on the story's heist drill, take the cash
@@ -31,7 +31,7 @@ Offline single player only. A VISE Luau script plus a small VISE plugin. Contain
 2. Unzip this folder anywhere.
 3. Double-click **Install.bat** and paste your game folder (the folder with `bin\vise_core.dll` in it,
    or that `bin` folder itself).
-4. Start the game as usual. `bin\vise.log` should show `Bank Heist Mod v0.99.0 loaded` and
+4. Start the game as usual. `bin\vise.log` should show `Bank Heist Mod v0.9.9 loaded` and
    `bhm-alarm-guard: vault alarm hook active`.
 
 Manual install: copy the `bin` folder from this zip over your game's `bin` folder (it only adds

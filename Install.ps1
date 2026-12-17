@@ -1,4 +1,4 @@
-# Install.ps1 - installs Bank Heist Mod 0.99.0 into a VISE 0.7.0 game folder.
+# Install.ps1 - installs Bank Heist Mod 0.9.9 into a VISE 0.7.0 game folder.
 # Double-click Install.bat, or:  powershell -ExecutionPolicy Bypass -File Install.ps1 -GameDir "<your game folder>"
 #
 # It copies 10 files (listed in bhm-install.txt afterwards). It never touches the game's own files,
@@ -9,7 +9,7 @@
 param([string]$GameDir)
 $ErrorActionPreference = 'Stop'
 
-$Version = '0.99.0'
+$Version = '0.9.9'
 $Here = $PSScriptRoot
 $Files = @(
     'scripts\bhm.luau',
