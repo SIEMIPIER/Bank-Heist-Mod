@@ -11,6 +11,11 @@ $Files = @(
     'scripts\bhm_sounds\drill_run.wav',
     'scripts\bhm_sounds\drill_strain.wav',
     'scripts\bhm_sounds\drill_jam.wav',
+    'scripts\bhm_sounds\drill_start.wav',
+    'scripts\bhm_images\ring_fill.png',
+    'scripts\bhm_images\ring_zone.png',
+    'scripts\bhm_images\drill.png',
+    'scripts\bhm_images\badges.png',
     'plugins\bhm-alarm-guard.asi',
     'bhm-install.txt'
 )
@@ -40,8 +45,10 @@ foreach ($f in $Files) {
     $p = Join-Path $Bin $f
     if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force; Write-Host "   - bin\$f" }
 }
-$snd = Join-Path $Bin 'scripts\bhm_sounds'
-if ((Test-Path -LiteralPath $snd) -and -not (Get-ChildItem -LiteralPath $snd -Force)) { Remove-Item -LiteralPath $snd -Force }
+foreach ($dir in 'scripts\bhm_sounds', 'scripts\bhm_images') {
+    $p = Join-Path $Bin $dir
+    if ((Test-Path -LiteralPath $p) -and -not (Get-ChildItem -LiteralPath $p -Force)) { Remove-Item -LiteralPath $p -Force }
+}
 
 $data = Join-Path $Bin 'scripts\.data\bhm.json'
 if (Test-Path -LiteralPath $data) {
@@ -51,6 +58,6 @@ if (Test-Path -LiteralPath $data) {
 
 Write-Host ""
 Write-Host "Bank Heist Mod removed." -ForegroundColor Green
-Write-Host "Note: Yasmani's text stays in Lucia's phone - the game keeps it in your save."
+Write-Host "Note: if an older version put Yasmani's text into Lucia's phone, it stays there - the game keeps it in your save."
 Write-Host "Backups from earlier installs (bin\bhm-backup-*) were left in place; delete them if you like."
 exit 0

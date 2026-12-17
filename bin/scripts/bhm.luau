@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "0.9.1"
+local MOD_VERSION = "0.99.0"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -42,6 +42,10 @@ local CFG = {
 	mg_heat_up = 0.15,             -- heat per second for each needle outside its zone
 	mg_heat_down = 0.20,           -- cooling per second while both needles are inside
 	mg_jam_seconds = 3.0,          -- full heat jams the drill this long and costs 10 % progress
+	status_badges = true,          -- bank status as round badges at the top right (they go away when done); false = the old rows
+	badge_dx = 0,                  -- move the badge row left (+) / right (-) in screen units
+	badge_dy = 0,                  -- move the badge row down (+) / up (-) in screen units
+	native_gauges = true,          -- drill gauges in the game's own HUD style (game glow + buttons); false = the old dials
 	mg_mouse = false,              -- also use the mouse buttons (off: the left button would fire a weapon in hand)
 	mg_pad_follow = 3.0,           -- how fast a needle follows its controller trigger
 	drill_sound = true,            -- drill sounds (scripts\bhm_sounds\)
@@ -54,8 +58,8 @@ local CFG = {
 	charges_per_pack = 2,          -- charges in one pack
 	charge_packs = { { 2, 2500 }, { 4, 4800 }, { 8, 9000 } }, -- Yasmani's list: { charges, price }
 	yasmani_text_after = 20.0,     -- seconds of play before Yasmani's text (once)
-	phone_text = true,             -- put Yasmani's text into the phone's Messages app (stays in your save)
-	yasmani_words = "Got something special in for you. Come by the store.", -- what Yasmani's text says
+	phone_text = false,            -- put Yasmani's text into the phone's Messages app (stays in your save); v1.20d: off for now
+	yasmani_words = "Got something for you to pick up at the store.", -- what Yasmani's message says
 	shop_radius = 3.0,             -- how close to Yasmani's counter for his prompts
 	drill_prop = true,             -- put the drill on the vault door
 	drill_fwd = 0.55,              -- metres in front of Lucia where the drill sits
@@ -80,6 +84,9 @@ local CASH_KEYS = {
 local ALARM_KEY = "0x27BFB245D173436E"
 
 local N = {
+	SET_CURRENT_WEAPON = { "0xAB6883F352096D4D", "h,u32,b,i32,b,b,i32->" },
+	GET_SELECTED_WEAPON = { "0xA8FED2547BDA3A0F", "h->u32" },
+	UNARMED_HASH = { "0x12D191DEF700EF66", "h->u32" },
 	PLAYER_PED_ID = { "PLAYER::PLAYER_PED_ID", "->h" },
 	GET_ENTITY_COORDS = { "ENTITY::GET_ENTITY_COORDS", "h,b->v3" },
 	GET_ENTITY_HEADING = { "0x91D0AAF83DCF226A", "h->f32" },
@@ -160,36 +167,130 @@ local BUILTIN = {
 	{
 	  door = { x = -947.54, y = -1089.72, z = 2.58, h = 1.3422 },
 	  server = { x = -940.83, y = -1080.94, z = 2.58, h = 6.0457, hit = { x = -940.64, y = -1080.16, z = 3.08 } },
-	  pc = { x = -941.61, y = -1082.14, z = 2.58, h = 1.1855 } },
+	  pc = { x = -941.61, y = -1082.14, z = 2.58, h = 1.1855 },
+	  area = { { x = -938.91, y = -1102.26, z = 2.79 }, { x = -946.25, y = -1099.54, z = 2.65 },
+		{ x = -947.12, y = -1088.45, z = 2.16 }, { x = -942.06, y = -1079.73, z = 2.31 },
+		{ x = -935.39, y = -1072.39, z = 2.38 }, { x = -928.80, y = -1075.13, z = 2.11 },
+		{ x = -929.72, y = -1076.96, z = 2.22 }, { x = -936.43, y = -1091.50, z = 2.65 },
+		{ x = -935.41, y = -1092.65, z = 2.10 }, { x = -939.08, y = -1102.37, z = 2.68 } },
+	},
 	{
 	  door = { x = 1704.29, y = 61.10, z = 3.30, h = 0.0486 },
 	  server = { x = 1722.99, y = 61.21, z = 3.30, h = 4.7143, hit = { x = 1723.77, y = 61.21, z = 3.80 } },
-	  pc = { x = 1722.01, y = 61.50, z = 3.30, h = 0.1092 } },
+	  pc = { x = 1722.01, y = 61.50, z = 3.30, h = 0.1092 },
+	  area = { { x = 1681.35, y = 60.97, z = 3.27 }, { x = 1680.49, y = 66.35, z = 3.58 },
+		{ x = 1684.16, y = 66.18, z = 3.40 }, { x = 1685.14, y = 63.32, z = 3.56 },
+		{ x = 1685.43, y = 62.13, z = 3.56 }, { x = 1690.97, y = 62.32, z = 3.38 },
+		{ x = 1690.42, y = 65.87, z = 3.24 }, { x = 1712.51, y = 66.37, z = 2.87 },
+		{ x = 1713.05, y = 62.53, z = 2.95 }, { x = 1716.85, y = 62.67, z = 3.24 },
+		{ x = 1718.65, y = 62.32, z = 3.32 }, { x = 1723.15, y = 62.32, z = 3.44 },
+		{ x = 1723.41, y = 59.52, z = 3.44 }, { x = 1728.75, y = 59.49, z = 3.27 },
+		{ x = 1729.08, y = 57.04, z = 3.23 }, { x = 1718.39, y = 56.76, z = 2.56 },
+		{ x = 1717.08, y = 57.56, z = 2.66 }, { x = 1714.61, y = 57.63, z = 3.15 },
+		{ x = 1713.39, y = 57.60, z = 3.11 }, { x = 1712.90, y = 55.12, z = 2.93 },
+		{ x = 1707.28, y = 54.76, z = 3.02 }, { x = 1701.86, y = 54.45, z = 2.84 },
+		{ x = 1695.32, y = 53.14, z = 2.74 }, { x = 1695.44, y = 49.01, z = 3.38 },
+		{ x = 1682.15, y = 49.61, z = 3.09 }, { x = 1682.81, y = 55.43, z = 3.03 },
+		{ x = 1682.11, y = 60.26, z = 2.78 }, { x = 1681.59, y = 60.96, z = 2.73 },
+		{ x = 1680.88, y = 60.37, z = 2.80 } },
+	},
 	{
 	  door = { x = 1626.97, y = 39.61, z = 3.10, h = 0.1175 },
 	  server = { x = 1618.12, y = 48.17, z = 3.13, h = 0.0328, hit = { x = 1618.09, y = 49.02, z = 3.63 } },
-	  pc = { x = 1619.15, y = 27.12, z = 3.10, h = 3.3733 } },
+	  pc = { x = 1619.15, y = 27.12, z = 3.10, h = 3.3733 },
+	  area = { { x = 1650.11, y = 30.65, z = 3.01 }, { x = 1650.21, y = 29.88, z = 3.01 },
+		{ x = 1653.68, y = 30.40, z = 3.06 }, { x = 1653.79, y = 25.60, z = 3.20 },
+		{ x = 1622.15, y = 23.04, z = 2.60 }, { x = 1621.85, y = 25.98, z = 2.61 },
+		{ x = 1610.29, y = 21.87, z = 3.30 }, { x = 1607.65, y = 51.33, z = 2.50 },
+		{ x = 1643.68, y = 51.99, z = 1.91 }, { x = 1643.44, y = 40.31, z = 1.18 },
+		{ x = 1641.43, y = 42.60, z = 3.11 }, { x = 1643.83, y = 39.85, z = 2.77 },
+		{ x = 1645.78, y = 39.49, z = 2.55 }, { x = 1648.72, y = 35.36, z = 2.81 },
+		{ x = 1648.93, y = 34.64, z = 2.81 }, { x = 1652.88, y = 35.38, z = 3.31 },
+		{ x = 1653.10, y = 33.81, z = 3.40 }, { x = 1649.94, y = 33.53, z = 2.88 },
+		{ x = 1650.60, y = 30.70, z = 2.63 } },
+	},
 	{
 	  door = { x = 1398.60, y = 371.78, z = 3.66, h = 1.5694 },
 	  server = { x = 1400.57, y = 367.75, z = 3.66, h = 4.5129, hit = { x = 1401.37, y = 367.59, z = 4.16 } },
 	  pc = { x = 1396.23, y = 367.72, z = 3.66, h = 0.0600 },
-	  fit = { side = 0, up = -0.07, gap = -0.01, yaw = 95, pitch = 0, roll = 270 } },
+	  fit = { side = 0, up = -0.07, gap = -0.01, yaw = 95, pitch = 0, roll = 270 },
+	  area = { { x = 1392.69, y = 352.99, z = 3.88 }, { x = 1403.63, y = 354.20, z = 3.09 },
+		{ x = 1407.17, y = 356.92, z = 3.21 }, { x = 1408.93, y = 360.04, z = 3.48 },
+		{ x = 1408.60, y = 372.31, z = 3.20 }, { x = 1402.92, y = 371.81, z = 3.36 },
+		{ x = 1401.95, y = 373.59, z = 3.21 }, { x = 1392.56, y = 373.39, z = 3.17 },
+		{ x = 1393.05, y = 369.70, z = 2.79 }, { x = 1397.49, y = 369.78, z = 3.00 },
+		{ x = 1399.29, y = 369.41, z = 3.47 }, { x = 1395.67, y = 368.74, z = 3.56 },
+		{ x = 1395.83, y = 363.26, z = 3.61 }, { x = 1395.97, y = 358.17, z = 3.20 },
+		{ x = 1395.49, y = 357.16, z = 3.18 }, { x = 1394.85, y = 357.52, z = 3.19 },
+		{ x = 1394.79, y = 358.73, z = 3.24 }, { x = 1391.31, y = 358.75, z = 3.63 },
+		{ x = 1391.92, y = 352.85, z = 3.65 } },
+	},
 	{
 	  door = { x = 1786.91, y = 1166.22, z = 4.03, h = 0.0847 },
 	  server = { x = 1785.20, y = 1160.98, z = 4.05, h = 1.0845, hit = { x = 1784.57, y = 1161.32, z = 4.55 } },
-	  pc = { x = 1785.40, y = 1159.04, z = 4.03, h = 1.4474 } },
+	  pc = { x = 1785.40, y = 1159.04, z = 4.03, h = 1.4474 },
+	  area = { { x = 1770.55, y = 1144.03, z = 4.15 }, { x = 1766.49, y = 1148.93, z = 3.77 },
+		{ x = 1765.74, y = 1149.58, z = 3.64 }, { x = 1769.13, y = 1152.17, z = 3.65 },
+		{ x = 1769.15, y = 1155.44, z = 3.41 }, { x = 1765.26, y = 1156.40, z = 3.47 },
+		{ x = 1764.93, y = 1158.98, z = 3.54 }, { x = 1769.39, y = 1158.97, z = 3.66 },
+		{ x = 1769.34, y = 1161.59, z = 3.35 }, { x = 1769.29, y = 1165.47, z = 3.54 },
+		{ x = 1767.41, y = 1166.94, z = 3.34 }, { x = 1767.33, y = 1168.89, z = 3.52 },
+		{ x = 1769.99, y = 1169.10, z = 3.78 }, { x = 1770.22, y = 1174.14, z = 4.08 },
+		{ x = 1775.43, y = 1174.65, z = 3.84 }, { x = 1775.43, y = 1170.12, z = 3.92 },
+		{ x = 1785.51, y = 1171.19, z = 3.83 }, { x = 1788.02, y = 1171.27, z = 3.94 },
+		{ x = 1788.81, y = 1166.48, z = 4.10 }, { x = 1788.81, y = 1147.35, z = 3.79 },
+		{ x = 1782.36, y = 1147.10, z = 3.50 }, { x = 1782.30, y = 1142.49, z = 3.82 },
+		{ x = 1778.44, y = 1142.70, z = 3.59 }, { x = 1779.00, y = 1146.66, z = 3.47 },
+		{ x = 1773.17, y = 1147.15, z = 3.67 }, { x = 1770.68, y = 1144.19, z = 3.72 } },
+	},
 	{
 	  door = { x = -606.76, y = -292.14, z = 3.39, h = 3.1026 },
 	  server = { x = -614.00, y = -297.05, z = 3.39, h = 1.7390, hit = { x = -614.79, y = -297.18, z = 3.89 } },
-	  pc = { x = -610.19, y = -297.43, z = 3.39, h = 3.1694 } },
+	  pc = { x = -610.19, y = -297.43, z = 3.39, h = 3.1694 },
+	  area = { { x = -600.86, y = -308.93, z = 3.28 }, { x = -595.75, y = -311.55, z = 3.15 },
+		{ x = -594.30, y = -308.45, z = 3.30 }, { x = -589.22, y = -311.28, z = 3.41 },
+		{ x = -588.76, y = -309.17, z = 3.28 }, { x = -586.69, y = -307.07, z = 3.11 },
+		{ x = -583.70, y = -306.30, z = 2.97 }, { x = -583.73, y = -304.27, z = 2.89 },
+		{ x = -586.72, y = -302.00, z = 3.14 }, { x = -584.19, y = -300.26, z = 2.90 },
+		{ x = -583.72, y = -298.10, z = 2.85 }, { x = -586.41, y = -295.64, z = 3.19 },
+		{ x = -586.44, y = -293.77, z = 3.00 }, { x = -583.16, y = -293.82, z = 3.17 },
+		{ x = -583.99, y = -291.42, z = 3.22 }, { x = -586.37, y = -288.48, z = 3.14 },
+		{ x = -586.89, y = -286.97, z = 3.16 }, { x = -591.43, y = -287.29, z = 3.34 },
+		{ x = -602.85, y = -287.21, z = 3.55 }, { x = -608.56, y = -287.81, z = 3.19 },
+		{ x = -610.70, y = -285.89, z = 3.34 }, { x = -619.43, y = -286.25, z = 3.37 },
+		{ x = -619.65, y = -293.51, z = 3.65 }, { x = -614.92, y = -293.04, z = 3.54 },
+		{ x = -614.39, y = -298.51, z = 3.50 }, { x = -620.32, y = -299.35, z = 3.34 },
+		{ x = -620.26, y = -300.70, z = 3.10 }, { x = -602.24, y = -302.45, z = 3.17 },
+		{ x = -599.40, y = -301.97, z = 3.04 }, { x = -597.30, y = -303.54, z = 2.78 },
+		{ x = -601.27, y = -304.15, z = 3.17 }, { x = -601.33, y = -309.15, z = 3.30 } },
+	},
 	{
 	  door = { x = -725.24, y = -157.03, z = 2.94, h = 1.6495 },
 	  server = { x = -723.98, y = -143.84, z = 2.94, h = 1.3767, hit = { x = -724.76, y = -143.69, z = 3.44 } },
-	  pc = { x = -723.04, y = -144.13, z = 2.94, h = 3.4245 } },
+	  pc = { x = -723.04, y = -144.13, z = 2.94, h = 3.4245 },
+	  area = { { x = -720.89, y = -173.81, z = 3.25 }, { x = -724.89, y = -173.20, z = 2.77 },
+		{ x = -725.96, y = -173.34, z = 2.74 }, { x = -725.30, y = -177.82, z = 2.80 },
+		{ x = -730.40, y = -178.27, z = 3.14 }, { x = -729.02, y = -164.82, z = 2.62 },
+		{ x = -730.24, y = -163.16, z = 2.80 }, { x = -730.33, y = -141.95, z = 1.57 },
+		{ x = -726.71, y = -140.40, z = 2.80 }, { x = -726.67, y = -136.13, z = 3.11 },
+		{ x = -722.08, y = -136.12, z = 2.90 }, { x = -722.44, y = -144.58, z = 2.58 },
+		{ x = -721.33, y = -145.71, z = 2.34 }, { x = -720.37, y = -148.08, z = 2.56 },
+		{ x = -719.29, y = -154.07, z = 2.56 }, { x = -721.00, y = -154.42, z = 2.57 },
+		{ x = -720.93, y = -158.33, z = 2.87 }, { x = -720.75, y = -173.71, z = 2.93 } },
+	},
 	{
 	  door = { x = -1740.97, y = -497.27, z = 4.65, h = 1.4768 },
 	  server = { x = -1737.90, y = -492.57, z = 4.65, h = 1.6285, hit = { x = -1739.05, y = -492.64, z = 5.15 } },
-	  pc = { x = -1737.83, y = -492.58, z = 4.65, h = 1.2775 } },
+	  pc = { x = -1737.83, y = -492.58, z = 4.65, h = 1.2775 },
+	  area = { { x = -1718.36, y = -490.52, z = 4.83 }, { x = -1719.96, y = -497.82, z = 4.41 },
+		{ x = -1716.38, y = -499.78, z = 4.50 }, { x = -1717.10, y = -505.56, z = 4.69 },
+		{ x = -1720.46, y = -506.83, z = 4.39 }, { x = -1723.26, y = -513.78, z = 4.77 },
+		{ x = -1736.83, y = -510.05, z = 4.15 }, { x = -1742.64, y = -508.98, z = 4.45 },
+		{ x = -1738.24, y = -504.77, z = 4.57 }, { x = -1737.15, y = -502.38, z = 4.39 },
+		{ x = -1741.68, y = -499.92, z = 4.34 }, { x = -1739.95, y = -493.71, z = 4.73 },
+		{ x = -1738.38, y = -493.30, z = 4.24 }, { x = -1738.11, y = -490.29, z = 4.56 },
+		{ x = -1729.65, y = -488.34, z = 4.74 }, { x = -1718.11, y = -490.40, z = 4.54 } },
+	},
 }
 
 local function load_vaults(): ()
@@ -254,7 +355,7 @@ do
 end
 local OBJ: any = nil
 local PANEL: any = nil
-local STATUS = { lines = {} :: { any } }
+local STATUS = { lines = {} :: { any }, badges = nil :: any, badge_h = 0, preview = false }
 if UI then
 	pcall(function()
 		local Draw, Look = UI.draw, UI.look
@@ -271,7 +372,7 @@ if UI then
 			local body = top + title_cap + 16
 			local h = body + step * #rows - 6
 			local x, y = UI.anchor("top_right", W, h, H.margin)
-			y += H.panel_below
+			y += H.panel_below + (STATUS.badge_h or 0)
 			Draw.rect(x, y, W, h, BOX)
 			Draw.rect(x, y, 5, h, C.pink)
 			UI.text("BANK JOB", x + pad, y + top,
@@ -290,6 +391,118 @@ if UI then
 		end)
 	end)
 end
+
+if UI then
+	pcall(function()
+		local Draw, Look = UI.draw, UI.look
+		local H = Look.hud
+		local B = { pic = nil :: any, tries = 0, wait = 0.0, a = { alarm = 0.0, cctv = 0.0, drill = 0.0 } }
+		local RIM, RED, GREY, WHITE = { 22, 20, 26, 0.95 }, { 150, 24, 34, 1 }, { 64, 62, 70, 1 }, { 255, 255, 255, 1 }
+		local CELL = { alarm = 0, cctv = 1, drill = 2 }
+		local function pic(dt: number): any
+			if B.pic or B.tries >= 5 then return B.pic end
+			local g = (vise :: any).gameui
+			if not (g and g.picture_load) then return nil end
+			B.wait -= dt
+			if B.wait > 0 then return nil end
+			B.wait, B.tries = 1.0, B.tries + 1
+			local ok, key, why = pcall(g.picture_load, "bhm_images/badges.png", "bhm_badges_2x2")
+			if ok and type(key) == "string" then B.pic = { key = key, name = "bhm_badges_2x2" }
+			elseif B.tries == 1 then log_("badges picture not loaded: " .. tostring(ok and why or key)) end
+			return B.pic
+		end
+		UI.hud(function(dt: number)
+			local st = STATUS.badges
+			if STATUS.preview then st = { alarm = true, cctv = true, drill = 2 } end
+			local want = {
+				alarm = st ~= nil and st.alarm == true,
+				cctv = st ~= nil and st.cctv == true,
+				drill = st ~= nil and st.drill ~= nil,
+			}
+			local any = false
+			for k, on in want do
+				B.a[k] = math.clamp(B.a[k] + (on and 1 or -1) * (dt or 0) * 4, 0, 1)
+				if B.a[k] > 0.01 then any = true end
+			end
+			local size, gap = 30, 6
+			if not any or (UI.busy and UI.busy()) then STATUS.badge_h = 0 return end
+			local p = pic(dt or 0)
+			STATUS.badge_h = 0
+			local x = Draw.width() - 22 - size - (CFG.badge_dx or 0)
+			local y = 118 + (CFG.badge_dy or 0)
+			for _, k in { "drill", "cctv", "alarm" } do
+				local a = B.a[k]
+				if a > 0.01 then
+					local charges = st and st.drill
+					local disc = (k == "drill" and type(charges) == "number" and charges > 0) and GREY or RED
+					local function fa(c: any): any return { c[1], c[2], c[3], (c[4] or 1) * a } end
+					Draw.shape("circle", x, y, size, size, fa(RIM))
+					Draw.shape("circle", x + 2, y + 2, size - 4, size - 4, fa(disc))
+					local gs = size * 0.78
+					if p then
+						local u, v = (CELL[k] % 2) / 2, (CELL[k] // 2) / 2
+						Draw.image(p, x + (size - gs) / 2, y + (size - gs) / 2, gs, gs, fa(WHITE), { u, v, u + 0.5, v + 0.5 })
+					end
+					if k == "drill" and type(charges) == "number" then
+						local cs = 14
+						local chx, chy = x + size - cs + 3, y + size - cs + 3
+						Draw.shape("circle", chx, chy, cs, cs, fa(RIM))
+						Draw.shape("circle", chx + 1.5, chy + 1.5, cs - 3, cs - 3, fa(WHITE))
+						Draw.text(charges < 0 and "-" or tostring(charges), chx + cs / 2, chy + cs / 2 - 4.5,
+							{ size = 9 / 0.7, face = "heavy", align = "center", capline = true, color = fa(RIM) })
+					end
+					x -= (size + gap) * a
+				end
+			end
+		end)
+	end)
+end
+
+local PromptLib: any = nil
+do
+	local ok, m = pcall(require, "prompt_helpers")
+	if ok and type(m) == "table" then PromptLib = m end
+end
+local WP: { [string]: any } = {
+	drill = { id = nil, vi = 0, text = "", want = false, failed = 0.0 },
+	pc = { id = nil, vi = 0, text = "", want = false, failed = 0.0 },
+}
+local DRILL_P = WP.drill
+local function wp_drop(slot: string): ()
+	local P = WP[slot]
+	if P.id and PromptLib then pcall(PromptLib.remove, P.id) end
+	P.id, P.vi, P.text = nil, 0, ""
+end
+local function world_prompt(slot: string, vi: number, spot: any, ahead: number, up: number, text: string, dt: number): boolean
+	local P = WP[slot]
+	P.want = true
+	if not PromptLib or not spot or not spot.z then return false end
+	if P.id and (P.vi ~= vi or not PromptLib.exists(P.id)) then wp_drop(slot) end
+	if not P.id then
+		P.failed -= dt
+		if P.failed > 0 then return false end
+		local h = spot.h or 0.0
+		local px, py = spot.x - math.sin(h) * ahead, spot.y + math.cos(h) * ahead
+		local ok, id = pcall(PromptLib.at, px, py, spot.z + up, text)
+		if ok and type(id) == "number" then
+			P.id, P.vi, P.text = id, vi, text
+		else
+			P.failed = 2.0
+			return false
+		end
+	elseif P.text ~= text then
+		pcall(PromptLib.set_text, P.id, text)
+		P.text = text
+	end
+	local ok, pressed = pcall(PromptLib.pressed, P.id)
+	return ok and pressed == true
+end
+local function drill_prompt(vi: number, door: any, text: string, dt: number): boolean
+	return world_prompt("drill", vi, door, 0.7, 0.35, text, dt)
+end
+
+local HACK = { on = false, t = 0.0, done = 0.0, code = "", code_t = 0.0 }
+local ACQ = { t = 0.0, len = 3.2, title = "", sub = "" }
 
 local function toast(msg: string): ()
 	log_(msg)
@@ -356,11 +569,15 @@ local function money(n: number): string
 end
 
 local function yas_say(line: string): ()
-	if not UI then return end
-	pcall(function()
-		YAS.talk = YAS.talk or UI.subtitles()
-		YAS.talk:say("Yasmani", line)
-	end)
+	local sub = (vise :: any).subtitle
+	if type(sub) == "table" and type(sub.show) == "function" then
+		local ms = math.clamp(#line * 70, 3000, 9000)
+		local ok, handle = pcall(sub.show, "Yasmani: " .. line, ms)
+		if ok and type(handle) == "number" and handle ~= 0 then return end
+		log_("native subtitle refused: " .. tostring(handle))
+	else
+		log_("Yasmani (no native subtitles in this VISE): " .. line)
+	end
 end
 
 local function yas_give(): ()
@@ -370,7 +587,19 @@ local function yas_give(): ()
 	KIT.texted = true
 	save_kit()
 	yas_say("Here. Drill's yours to keep. The charges run out - you come back to me for more.")
-	toast(string.format("Got the **vault drill** and **%d charges**.", CFG.kit_gift_charges))
+	pcall(function()
+		local ped = nat(N.PLAYER_PED_ID)
+		local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
+		if type(px) == "number" and type(vise.audio) == "table" and type(vise.audio.play_at) == "function" then
+			vise.audio.play_at("bhm_sounds/drill_start.wav", px, py, pz, { near = 2, far = 20, volume = 0.8 })
+		end
+	end)
+	if UI then
+		ACQ.title, ACQ.sub = "VAULT KIT ACQUIRED", string.format("DRILL + %d CHARGES", CFG.kit_gift_charges)
+		ACQ.t = ACQ.len
+	else
+		toast(string.format("Got the **vault drill** and **%d charges**.", CFG.kit_gift_charges))
+	end
 end
 
 local function yas_buy(i: number): ()
@@ -403,6 +632,20 @@ local function yas_open_list(): ()
 		rows[#rows + 1] = string.format("%d Drill Charges   %s", pk[1], money(pk[2]))
 	end
 	rows[#rows + 1] = "Leave"
+	local g = (vise :: any).gameui
+	if type(g) == "table" and type(g.text_set) == "function" then
+		local hashed, all = {}, true
+		for i, words in ipairs(rows) do
+			local hsh = vise.joaat("bhm_charge_row_" .. i)
+			local okt, set = pcall(g.text_set, hsh, string.upper(words))
+			if okt and set ~= false and set ~= nil then hashed[i] = hsh else all = false break end
+		end
+		if all then
+			rows = hashed
+		else
+			log_("charges list: text_set refused - trying the label route")
+		end
+	end
 	local ok, h = pcall(UI.list, {
 		rows = rows,
 		on_select = function(i: number)
@@ -494,6 +737,7 @@ local PHONE_LABEL_DONE = false
 local function phone_relabel(): ()
 	if PHONE_LABEL_DONE then return end
 	PHONE_LABEL_DONE = true
+	if not CFG.phone_text then return end
 	local ok, h = pcall(vise.storage.get, "phone_msg")
 	if ok and type(h) == "number" then
 		log_(string.format("phone text 0x%08X: our words again: %s", h, tostring(phone_words(h))))
@@ -1107,7 +1351,7 @@ local function stop_drill_anim(ped, finished: boolean?): ()
 	ANCHOR = nil
 end
 
-local MG = { a = 0.0, b = 0.0, za = 0.5, zb = 0.5, da = 1, db = -1, heat = 0.0, jam = 0.0, ina = false, inb = false }
+local MG = { a = 0.0, b = 0.0, za = 0.5, zb = 0.5, da = 1, db = -1, heat = 0.0, jam = 0.0, ina = false, inb = false, pad = nil :: boolean? }
 local RNG = 12345
 local function rnd(): number
 	RNG = (RNG * 1103515245 + 12345) % 2147483648
@@ -1231,6 +1475,7 @@ local function mg_tick(dt: number): string
 	if rt > 0.02 and not right then MG.b = follow(MG.b, rt)
 	else MG.b = math.clamp(MG.b + (right and CFG.mg_rise or -CFG.mg_fall) * dt, 0, 1) end
 	MG.pressing = left or right or lt > 0.02 or rt > 0.02
+	if left or right then MG.pad = false elseif lt > 0.02 or rt > 0.02 then MG.pad = true end
 	MG.za = MG.za + MG.da * CFG.mg_drift * dt
 	MG.zb = MG.zb + MG.db * CFG.mg_drift * 1.3 * dt
 	if MG.za < half or MG.za > 1 - half or rnd() < 0.15 * dt then MG.da = -MG.da end
@@ -1259,6 +1504,304 @@ local function mg_tick(dt: number): string
 	end
 	return string.format("Drilling %d%%   %s/%s   %s: stop", math.floor(S.progress * 100),
 		btn("Q", "LT"), btn("E", "RT"), btn("X", "B"))
+end
+
+local GAME_HUD_SET = "0xF8BC25F8571FC0C1"
+local GAUGE = { set = false, held = false, retry = 0.0, t = 0.0 }
+if UI then
+	pcall(function()
+		local Draw = UI.draw
+		local PINK, PINK_FILL, FILL = { 236, 96, 160, 1 }, { 246, 150, 200, 1 }, { 214, 214, 222, 1 }
+		local TRACK, CENTRE = { 118, 110, 118, 0.88 }, { 10, 10, 14, 0.5 }
+		local WHITE = { 255, 255, 255, 1 }
+		local function at(cx: number, cy: number, r: number, f: number): (number, number)
+			local a = f * 2 * math.pi
+			return cx + r * math.sin(a), cy - r * math.cos(a)
+		end
+		local function arc(cx: number, cy: number, r: number, f0: number, f1: number, th: number, c: any, gap: number?)
+			if f1 <= f0 then return end
+			local step = (th * (gap or 0.6)) / (2 * math.pi * r)
+			local n = math.max(1, math.ceil((f1 - f0) / step))
+			for k = 0, n do
+				local x, y = at(cx, cy, r, f0 + (f1 - f0) * k / n)
+				Draw.shape("circle", x - th / 2, y - th / 2, th, th, c)
+			end
+		end
+		local GRING = { fill = nil :: any, zone = nil :: any, drill = nil :: any, tries = 0, wait = 0.0, steps = 32, t = 0.0 }
+		local function ring_ready(dt: number): boolean
+			if GRING.fill and GRING.zone and GRING.drill then return true end
+			local g = (vise :: any).gameui
+			if GRING.tries >= 5 or not (g and g.picture_load) then return false end
+			GRING.wait = GRING.wait - dt
+			if GRING.wait > 0 then return false end
+			GRING.wait, GRING.tries = 1.0, GRING.tries + 1
+			for _, n in { "fill", "zone", "drill" } do
+				if not GRING[n] then
+					local file = n == "drill" and "bhm_images/drill.png" or ("bhm_images/ring_" .. n .. ".png")
+					local ok, key = pcall(g.picture_load, file, "bhm_ring_" .. n)
+					if ok and type(key) == "string" then GRING[n] = { key = key, name = "bhm_ring_" .. n } end
+				end
+			end
+			return GRING.fill ~= nil and GRING.zone ~= nil
+		end
+		local function ring_quarter(pic: any, cx: number, cy: number, R: number, q: number, anchor: number, len: number, c: any)
+			local n = GRING.steps
+			local f = len * n
+			local k = math.floor(f)
+			local frac = f - k
+			local x = (q == 2 or q == 3) and cx - R or cx
+			local y = (q == 0 or q == 3) and cy - R or cy
+			local function cell(kk: number, a: number)
+				if kk < 1 then return end
+				local idx = (q * 2 + anchor) * n + (kk - 1)
+				local u1, v1 = ((idx % 16) * 128 + 2) / 2048, ((idx // 16) * 128 + 2) / 2048
+				Draw.image(pic, x, y, R, R, { c[1], c[2], c[3], (c[4] or 1) * a }, { u1, v1, u1 + 124 / 2048, v1 + 124 / 2048 })
+			end
+			cell(math.min(k, n), 1)
+			if frac > 0.01 and k < n then cell(k + 1, frac) end
+		end
+		local function ring_fits(f0: number, f1: number): boolean
+			for q = 0, 3 do
+				local qa = q * 0.25
+				if f0 > qa + 1e-6 and f1 < qa + 0.25 - 1e-6 and f0 < qa + 0.25 and f1 > qa then return false end
+			end
+			return true
+		end
+		local function ring_arc(pic: any, cx: number, cy: number, R: number, f0: number, f1: number, c: any)
+			for q = 0, 3 do
+				local qa = q * 0.25
+				local s, e = math.max(f0, qa), math.min(f1, qa + 0.25)
+				if e - s > 1e-4 then
+					ring_quarter(pic, cx, cy, R, q, (s <= qa + 1e-6) and 0 or 1, (e - s) * 4, c)
+				end
+			end
+		end
+		local function set_ready(dt: number): boolean
+			local g = (vise :: any).gameui
+			if GAUGE.set or not (g and g.texture_set) then return GAUGE.set end
+			GAUGE.retry = GAUGE.retry - dt
+			if GAUGE.retry > 0 then return false end
+			local ok, ready = pcall(g.texture_set, GAME_HUD_SET)
+			if ok and ready ~= nil then GAUGE.held = true end
+			GAUGE.set = ok and ready == true
+			if not GAUGE.set then GAUGE.retry = (ok and ready == false) and 0.0 or 1.0 end
+			return GAUGE.set
+		end
+		local function gauge(cx: number, cy: number, val: number, zc: number, inside: boolean, btn_name: string, key: string)
+			local D = 104
+			local T = D * 5 / 64
+			local B = T * 0.8
+			if inside and GAUGE.set then
+				local gw = D * 1.45
+				Draw.image({ key = GAME_HUD_SET, name = "hud_i8d3" }, cx - gw / 2, cy - gw / 2, gw, gw, { 255, 140, 200, 0.4 })
+			end
+			local ri = D / 2 - 2 * B
+			Draw.shape("circle", cx - ri, cy - ri, ri * 2, ri * 2, CENTRE)
+			local th = T * 0.5
+			local half = CFG.mg_zone / 2
+			local z0, z1 = math.clamp(zc - half, 0, 1), math.clamp(zc + half, 0, 1)
+			local v = math.clamp(val, 0, 1)
+			if GRING.fill and GRING.zone and ring_fits(z0, z1) then
+				local R = 60 * D / 104
+				ring_arc(GRING.fill, cx, cy, R, 0, 1, TRACK)
+				ring_arc(GRING.fill, cx, cy, R, 0, v, inside and PINK_FILL or FILL)
+				ring_arc(GRING.zone, cx, cy, R, z0, z1, PINK)
+			else
+				local di = D - 2 * B
+				Draw.shape("ring", cx - D / 2, cy - D / 2, D, D, TRACK)
+				Draw.shape("ring", cx - di / 2, cy - di / 2, di, di, TRACK)
+				arc(cx, cy, D / 2 - B, 0, v, 2 * B, inside and PINK_FILL or FILL, 0.35)
+				arc(cx, cy, D / 2 + th / 2 + 1.5, z0, z1, th, PINK, 0.6)
+			end
+			local use_pad = MG.pad
+			if use_pad == nil then use_pad = pad_on() end
+			if use_pad then
+				local bw, bh = 34, 20
+				if Draw.button_size then
+					local ok, w, h = pcall(Draw.button_size, btn_name, 30)
+					if ok and type(w) == "number" and type(h) == "number" then bw, bh = w, h end
+				end
+				Draw.icon(btn_name, cx - bw / 2, cy - bh / 2, bw, bh, WHITE)
+			else
+				local k, cap = 30, 14
+				Draw.round_rect(cx - k / 2, cy - k / 2, k, k, 5, { 28, 28, 33, 1 })
+				Draw.round_rect(cx - k / 2 + 2, cy - k / 2 + 2, k - 4, k - 4, 4, { 249, 249, 249, 1 })
+				local size = cap / 0.7
+				if Draw.cap_size then
+					local ok, sz = pcall(Draw.cap_size, cap, "heavy")
+					if ok and type(sz) == "number" then size = sz end
+				end
+				Draw.text(key, cx, cy - cap / 2, { size = size, face = "heavy", align = "center", capline = true,
+					color = { 28, 28, 33, 1 } })
+			end
+		end
+		UI.hud(function(dt: number)
+			dt = dt or 0
+			if ACQ.t <= 0 then return end
+			if UI.busy and UI.busy() then return end
+			ACQ.t = math.max(0, ACQ.t - dt)
+			set_ready(dt)
+			ring_ready(dt)
+			local age = ACQ.len - ACQ.t
+			local a_in = math.clamp(age / 0.25, 0, 1)
+			local a_out = math.clamp(ACQ.t / 0.5, 0, 1)
+			local fade = math.min(a_in, a_out)
+			local function fa(c: any, m: number?): any return { c[1], c[2], c[3], (c[4] or 1) * fade * (m or 1) } end
+			local k = math.clamp(age / 0.4, 0, 1)
+			local scale = k < 0.6 and (0.7 + 0.38 * (k / 0.6)) or (1.08 - 0.08 * ((k - 0.6) / 0.4))
+			local sweep = math.clamp((age - 0.1) / 0.5, 0, 1)
+			sweep = 1 - (1 - sweep) * (1 - sweep)
+			local cx, cy = Draw.width() / 2, 1080 * 0.42
+			local D = 112 * scale
+			local B = D * 5 / 64 * 0.8
+			if GAUGE.set then
+				local ga = 0.25 + 0.45 * math.clamp(1 - math.abs(age - 0.6) / 0.6, 0, 1)
+				local gw = D * 1.7
+				Draw.image({ key = GAME_HUD_SET, name = "hud_i8d3" }, cx - gw / 2, cy - gw / 2, gw, gw, fa({ 255, 140, 200, ga }))
+			end
+			local ri = D / 2 - 2 * B
+			Draw.shape("circle", cx - ri, cy - ri, ri * 2, ri * 2, fa({ 10, 10, 14, 0.75 }))
+			if GRING.fill then
+				local R = 60 * D / 104
+				ring_arc(GRING.fill, cx, cy, R, 0, 1, fa(TRACK))
+				if sweep > 0 then ring_arc(GRING.fill, cx, cy, R, 0, sweep, fa(PINK_FILL)) end
+			else
+				Draw.shape("ring", cx - D / 2, cy - D / 2, D, D, fa(PINK_FILL))
+			end
+			if GRING.drill then
+				local ds = D * 0.5
+				Draw.image(GRING.drill, cx - ds / 2, cy - ds / 2, ds, ds, fa(WHITE))
+			end
+			local ty = cy + 112 / 2 + 24
+			local cap = 20
+			local size = Draw.cap_size and Draw.cap_size(cap, "condensed") or cap / 0.7
+			local o = { size = size, face = "condensed", align = "center", capline = true, tracking = 1.4, color = fa(WHITE) }
+			local sh = table.clone(o)
+			sh.color = fa({ 0, 0, 0, 0.55 })
+			Draw.text(ACQ.title, cx + 1.5, ty + 1.5, sh)
+			Draw.text(ACQ.title, cx, ty, o)
+			local cap2 = 13
+			local size2 = Draw.cap_size and Draw.cap_size(cap2, "heavy") or cap2 / 0.7
+			local o2 = { size = size2, face = "heavy", align = "center", capline = true, tracking = 1.0, color = fa(PINK) }
+			local sh2 = table.clone(o2)
+			sh2.color = fa({ 0, 0, 0, 0.55 })
+			Draw.text(ACQ.sub, cx + 1.2, ty + cap + 12 + 1.2, sh2)
+			Draw.text(ACQ.sub, cx, ty + cap + 12, o2)
+		end)
+		local STEPS = { "CONNECTING TO THE ALARM CONTROLLER", "BYPASSING THE SENSOR LOOP", "DISABLING THE VAULT ALARM" }
+		local HEX = "0123456789ABCDEF"
+		local SHADOW = { 0, 0, 0, 0.55 }
+		local function shadowed(text: string, x: number, y: number, o: any)
+			local sh = table.clone(o)
+			sh.color = { 0, 0, 0, SHADOW[4] * ((o.color and o.color[4]) or 1) }
+			Draw.text(text, x + 1.5, y + 1.5, sh)
+			Draw.text(text, x, y, o)
+		end
+		UI.hud(function(dt: number)
+			dt = dt or 0
+			if not (HACK.on or HACK.done > 0) then return end
+			if UI.busy and UI.busy() then return end
+			if HACK.done > 0 then HACK.done = math.max(0, HACK.done - dt) end
+			set_ready(dt)
+			ring_ready(dt)
+			local fin = not HACK.on
+			local t = fin and 1 or math.clamp(HACK.t, 0, 1)
+			local fade = fin and math.clamp(HACK.done / 0.5, 0, 1) or 1
+			local function fa(c: any, m: number?): any return { c[1], c[2], c[3], (c[4] or 1) * fade * (m or 1) } end
+			HACK.code_t -= dt
+			if HACK.code_t <= 0 then
+				local b = {}
+				for k = 1, 20 do
+					local r = math.random(1, 16)
+					b[k] = string.sub(HEX, r, r) .. ((k % 4 == 0) and " " or "")
+				end
+				HACK.code_t, HACK.code = 0.06, table.concat(b)
+			end
+			local cx, cy = Draw.width() / 2, 1080 * 0.64
+			local D = 104
+			local T = D * 5 / 64
+			local B = T * 0.8
+			if GAUGE.set then
+				local ga = fin and (0.25 + 0.5 * fade) or (0.12 + 0.1 * math.sin(t * 40))
+				local gw = D * 1.5
+				Draw.image({ key = GAME_HUD_SET, name = "hud_i8d3" }, cx - gw / 2, cy - gw / 2, gw, gw, fa({ 255, 140, 200, ga }))
+			end
+			local ri = D / 2 - 2 * B
+			Draw.shape("circle", cx - ri, cy - ri, ri * 2, ri * 2, fa(CENTRE))
+			if GRING.fill then
+				local R = 60 * D / 104
+				ring_arc(GRING.fill, cx, cy, R, 0, 1, fa(TRACK))
+				ring_arc(GRING.fill, cx, cy, R, 0, t, fa(PINK_FILL))
+			else
+				Draw.shape("ring", cx - D / 2, cy - D / 2, D, D, fa(TRACK))
+				arc(cx, cy, D / 2 - B, 0, t, 2 * B, fa(PINK_FILL), 0.35)
+			end
+			if fin then
+				Draw.shape("check", cx - 13, cy - 13, 26, 26, fa(WHITE))
+			else
+				local cap = 16
+				local size = Draw.cap_size and Draw.cap_size(cap, "heavy") or cap / 0.7
+				Draw.text(string.format("%d%%", math.floor(t * 100)), cx, cy - cap / 2,
+					{ size = size, face = "heavy", align = "center", capline = true, color = fa(WHITE) })
+			end
+			local step = fin and "ALARM DISABLED" or STEPS[math.min(3, math.floor(t * 3) + 1)]
+			local ty = cy + D / 2 + 22
+			local cap = 17
+			local size = Draw.cap_size and Draw.cap_size(cap, "condensed") or cap / 0.7
+			shadowed(step, cx, ty, { size = size, face = "condensed", align = "center", capline = true, tracking = 1.2,
+				color = fin and fa(PINK) or fa(WHITE) })
+			if not fin then
+				local csz = Draw.cap_size and Draw.cap_size(9, "plain") or 13
+				shadowed(HACK.code, cx, ty + cap + 12, { size = csz, align = "center", capline = true, tracking = 1.5,
+					color = fa({ 220, 220, 230, 0.55 }) })
+			end
+		end)
+		UI.hud(function(dt: number)
+			local on = S.mode == "drilling" and CFG.drill_minigame and CFG.native_gauges
+			if not on then
+				if GAUGE.held and not (HACK.on or HACK.done > 0 or ACQ.t > 0) then
+					local g = (vise :: any).gameui
+					if g and g.texture_set_release then pcall(g.texture_set_release, GAME_HUD_SET) end
+					GAUGE.held, GAUGE.set = false, false
+				end
+				return
+			end
+			if UI.busy and UI.busy() then return end
+			set_ready(dt or 0)
+			ring_ready(dt or 0)
+			local cx, cy = Draw.width() / 2, 1080 * 0.64
+			gauge(cx - 78, cy, MG.a, MG.za, MG.ina, "btn_lt", "Q")
+			gauge(cx + 78, cy, MG.b, MG.zb, MG.inb, "btn_rt", "E")
+			local heat = math.clamp(MG.heat, 0, 1)
+			if GRING.drill then
+				GRING.t = GRING.t + (dt or 0)
+				local function mix(a: any, b: any, f: number): any
+					return { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f, 1 }
+				end
+				local COOL, WARM, HOT = { 236, 236, 240, 1 }, { 255, 150, 60, 1 }, { 240, 40, 30, 1 }
+				local col = heat < 0.5 and mix(COOL, WARM, heat / 0.5) or mix(WARM, HOT, (heat - 0.5) / 0.5)
+				local glow = 0.0
+				if MG.jam > 0 then
+					col = HOT
+					glow = (math.floor(GRING.t * 4) % 2 == 0) and 0.8 or 0.25
+				elseif heat > 0.4 then
+					local speed = 2 + heat * 8
+					glow = (heat - 0.4) / 0.6 * (0.55 + 0.35 * math.sin(GRING.t * speed))
+				end
+				local ds, dy = 50, cy + 72
+				if glow > 0.02 and GAUGE.set then
+					local gw = ds * 1.9
+					Draw.image({ key = GAME_HUD_SET, name = "hud_i8d3" }, cx - gw / 2, dy - gw / 2, gw, gw,
+						{ col[1], col[2] * 0.8, col[3] * 0.6, glow })
+				end
+				Draw.image(GRING.drill, cx - ds / 2, dy - ds / 2, ds, ds, col)
+			else
+				local hw, hy = 240, cy + 80
+				Draw.rect(cx - hw / 2, hy, hw, 8, { 44, 44, 52, 0.75 })
+				Draw.rect(cx - hw / 2, hy, hw * heat, 8, MG.jam > 0 and PINK or { 240, 110, 60, 1 })
+			end
+		end)
+	end)
 end
 
 local function stop_drilling(ped, reason: string): ()
@@ -1374,6 +1917,23 @@ local function ctrl_key(name: string): boolean
 	return ok and pressed == true
 end
 
+local function in_area(area: any, x: number, y: number, z: number): boolean
+	local n = #area
+	local lo, hi = math.huge, -math.huge
+	for i = 1, n do lo, hi = math.min(lo, area[i].z), math.max(hi, area[i].z) end
+	if z < lo - 1.5 or z > hi + 6.0 then return false end
+	local inside = false
+	local j = n
+	for i = 1, n do
+		local a, b = area[i], area[j]
+		if (a.y > y) ~= (b.y > y) and x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x then inside = not inside end
+		j = i
+	end
+	return inside
+end
+
+local INB = { vi = 0, n = 0, inside = false, door_int = {} :: { [number]: number } }
+
 local MAP_ITEMS = {
 	{ id = "door", label = "Save DOOR spot  (stand where Lucia should start, face the middle of the door)" },
 	{ id = "test", label = "Open this vault door" },
@@ -1381,36 +1941,64 @@ local MAP_ITEMS = {
 	{ id = "close", label = "Close the door" },
 	{ id = "server", label = "Save SERVER RACK spot  (stand in front of the rack, face it)" },
 	{ id = "pc", label = "Save SECURITY PC spot  (stand at the desk, face the PC)" },
+	{ id = "corner", label = "Add a CORNER of the bank  (stand in a corner inside, go round the walls in order)" },
+	{ id = "corner_undo", label = "Remove the last corner" },
+	{ id = "corner_clear", label = "Forget this bank's outline" },
 	{ id = "reset", label = "Reset this bank  (alarm, recordings, robbed)" },
 	{ id = "forget", label = "Forget this vault" },
 	{ id = "shop", label = "Save YASMANI counter spot  (stand at his counter)" },
+	{ id = "badge_move", label = "MOVE THE BADGES  (Enter, then the arrow keys / D-pad; Enter again to finish)" },
+	{ id = "badge_reset", label = "Badges: back to the default spot" },
 }
 
-local MAP = { page = "main", on = false, sel = 1, fire = nil :: string?, status = {} :: { string }, bank = "" }
+local MAP = { grab = false, page = "main", on = false, sel = 1, fire = nil :: string?, status = {} :: { string }, bank = "" }
 local function act(id: string, n: number): boolean
 	return MAP.fire == id or ctrl_num(n)
 end
 local function map_input(): ()
 	if not CFG.mapping_menu then MAP.on = false return end
+	if MAP.on and MAP.grab then
+		STATUS.preview = true
+		local function kp(k: string, b: string): boolean return vise.input.just_pressed(k) == true or pad_just(b) end
+		local dx = (kp("RIGHT", "DPAD_RIGHT") and 1 or 0) - (kp("LEFT", "DPAD_LEFT") and 1 or 0)
+		local dy = (kp("DOWN", "DPAD_DOWN") and 1 or 0) - (kp("UP", "DPAD_UP") and 1 or 0)
+		if dx ~= 0 or dy ~= 0 then
+			local step = (vise.input.is_key_down(0x10) == true) and 1 or 4
+			CFG.badge_dx = (CFG.badge_dx or 0) - dx * step
+			CFG.badge_dy = (CFG.badge_dy or 0) + dy * step
+			pcall(vise.storage.set, "badges", { dx = CFG.badge_dx, dy = CFG.badge_dy })
+		end
+		if kp("ENTER", "A") or kp("ESC", "B") then
+			MAP.grab = false
+			toast("Badges placed.")
+		end
+		return
+	end
 	local okk, kp = pcall(vise.input.just_pressed, CFG.map_key)
 	local toggle = (okk and kp == true) or (pad_down("VIEW") and pad_just("DPAD_DOWN"))
 	if MAP.on and ((vise.input.just_pressed("ESC") == true) or pad_just("B")) then toggle = true end
 	if toggle then
 		MAP.on = not MAP.on
+		STATUS.preview = false
 		toast(MAP.on and "Mapping mode ON" or "Mapping mode off")
 		return
 	end
-	if not MAP.on then return end
+	if not MAP.on then STATUS.preview = false return end
 	local items = MAP_ITEMS
 	if vise.input.just_pressed("UP") == true or pad_just("DPAD_UP") then MAP.sel = (MAP.sel - 2) % #items + 1 end
 	if vise.input.just_pressed("DOWN") == true or (pad_just("DPAD_DOWN") and not pad_down("VIEW")) then MAP.sel = MAP.sel % #items + 1 end
 	local it = items[MAP.sel]
+	STATUS.preview = it ~= nil and (it.id == "badge_move" or it.id == "badge_reset")
 	if it and it.values then
 		local d = ((vise.input.just_pressed("RIGHT") == true or pad_just("DPAD_RIGHT")) and 1 or 0)
 			- ((vise.input.just_pressed("LEFT") == true or pad_just("DPAD_LEFT")) and 1 or 0)
 		if d ~= 0 then it.vi = (it.vi - 1 + d) % #it.values + 1 end
 	end
 	if vise.input.just_pressed("ENTER") == true or pad_just("A") then MAP.fire = it and it.id or nil end
+	if MAP.fire == "badge_move" then
+		MAP.fire, MAP.grab = nil, true
+		toast("Arrow keys / D-pad move the badges (Shift: fine). Enter or Esc when done.")
+	end
 end
 local function map_status(x: number, y: number, z: number): ()
 	local v, vi = nearest_vault(x, y, z, CFG.bank_radius)
@@ -1419,16 +2007,62 @@ local function map_status(x: number, y: number, z: number): ()
 		st.door = v.door and "saved" or "missing"
 		st.server = (v.server and v.server.hit) and "saved" or ((v.server and "saved, ray hit nothing") or "missing")
 		st.pc = v.pc and "saved" or "missing"
+		do
+			local n = v.area and #v.area or 0
+			local inside
+			if n >= 3 then
+				inside = in_area(v.area, x, y, z)
+			else
+				local pi = nat(N.INTERIOR_AT, x, y, z)
+				local di = nat(N.INTERIOR_AT, v.door.x, v.door.y, v.door.z)
+				inside = type(pi) == "number" and pi ~= 0 and pi == di
+			end
+			st.corner = string.format("%d corner%s%s - you are %s", n, n == 1 and "" or "s",
+				n >= 3 and "" or " (game's room check)", inside and "INSIDE" or "OUTSIDE")
+		end
 		st.flip = v.swing and (v.swing > 0 and "+1" or "-1") or "default"
 		MAP.bank = string.format("Vault %d  (%.0f m away)", vi, dist(x, y, z, v.door.x, v.door.y, v.door.z))
 	else
 		MAP.bank = "No vault within 45 m - start with Save DOOR spot"
 	end
 	st.shop = SHOP and (SHOP.sign and "found by his sign" or "saved") or "missing"
+	st.badge_move = string.format("%s%d right, %d down", MAP.grab and "MOVING: " or "", -(CFG.badge_dx or 0), CFG.badge_dy or 0)
 	MAP.status = st
 end
 
 local function calibrate(ped, x: number, y: number, z: number): ()
+	if MAP.fire == "corner" or MAP.fire == "corner_undo" or MAP.fire == "corner_clear" then
+		local which = MAP.fire
+		MAP.fire = nil
+		local v = nearest_vault(x, y, z, CFG.bank_radius)
+		if not v then toast("No vault within 45 m - this is not a mapped bank.") return end
+		if which == "corner_clear" then
+			v.area = nil
+			toast("Bank outline forgotten - back to the game's room check.")
+		elseif which == "corner_undo" then
+			if v.area and #v.area > 0 then table.remove(v.area) end
+			if v.area and #v.area == 0 then v.area = nil end
+			toast(string.format("Last corner removed (%d left).", v.area and #v.area or 0))
+		else
+			v.area = v.area or {}
+			table.insert(v.area, { x = math.floor(x * 100 + 0.5) / 100, y = math.floor(y * 100 + 0.5) / 100,
+				z = math.floor(z * 100 + 0.5) / 100 })
+			local n = #v.area
+			toast(n < 3 and string.format("Corner %d saved - %d more for an outline.", n, 3 - n)
+				or string.format("Corner %d saved - the outline is active.", n))
+			log_(string.format("bank outline: corner %d at (%.2f, %.2f, %.2f)", n, x, y, z))
+		end
+		save_vaults()
+		INB.n = 29
+		return
+	end
+	if MAP.fire == "badge_reset" then
+		MAP.fire = nil
+		CFG.badge_dx, CFG.badge_dy = 0, 0
+		pcall(vise.storage.set, "badges", { dx = 0, dy = 0 })
+		toast("Badges are back in their default spot.")
+		return
+	end
 	if ctrl_key("ADD") or MAP.fire == "shop" then
 		SHOP = { x = x, y = y, z = z }
 		save_kit()
@@ -1562,8 +2196,10 @@ end
 local SCAN_ACC = 0.0
 local GUARD = { on = false, t = 0.0, n = 0 }
 
-local INB = { vi = 0, n = 0, inside = false, door_int = {} :: { [number]: number } }
 local function in_bank_interior(vi: number, v, x: number, y: number, z: number): boolean
+	if v.area and #v.area >= 3 then
+		return in_area(v.area, x, y, z) or dist(x, y, z, v.door.x, v.door.y, v.door.z) <= 4.0
+	end
 	INB.n = INB.n + 1
 	if INB.vi == vi and INB.n % 30 ~= 0 then return INB.inside end
 	INB.vi = vi
@@ -1638,12 +2274,8 @@ vise.on_tick(function(dt: number)
 			if KIT_T >= CFG.yasmani_text_after then
 				KIT.texted = true
 				save_kit()
-				local in_phone = phone_text()
-				if in_phone then
-					notice("Messages", "You have a new text from Yasmani.")
-				else
-					notice("Yasmani", CFG.yasmani_words)
-				end
+				if CFG.phone_text then phone_text() end
+				notice("Yasmani", CFG.yasmani_words)
 			end
 		end
 		SHOP_ACC = SHOP_ACC + (dt or 0)
@@ -1750,28 +2382,36 @@ vise.on_tick(function(dt: number)
 	end
 
 	local lines = {}
+	STATUS.badges = nil
+	WP.drill.want, WP.pc.want = false, false
 	if shop_line then lines[#lines + 1] = shop_line end
 	shop_line = nil
 	local v, vi, vd = nearest_vault(x, y, z, CFG.alarm_link_radius)
 
-	if v and v.pc and not S.alarm_off[vi] and S.mode == "idle"
-		and dist(x, y, z, v.pc.x, v.pc.y, v.pc.z) <= (v.pc.r or CFG.pc_radius) then
-		if (vise.input.is_down("E") == true or pad_down("Y")) then
-			S.pc_progress = (S.pc_progress or 0) + (dt or 0) / CFG.pc_seconds
-			lines[#lines + 1] = string.format("Cutting the alarm... %d%%", math.floor(math.min(1, S.pc_progress) * 100))
-			if S.pc_progress >= 1 then
-				S.pc_progress = 0
-				S.alarm_off[vi] = true
-				save_state()
-				toast("Vault alarm disabled at the security PC.")
-				log_("alarm disabled at the security PC, vault " .. vi)
-			end
-		else
-			S.pc_progress = 0
-			lines[#lines + 1] = "Hold " .. btn("E", "Y") .. ": cut the alarm"
+	local at_pc = v and v.pc and not S.alarm_off[vi] and S.mode == "idle"
+		and dist(x, y, z, v.pc.x, v.pc.y, v.pc.z) <= (v.pc.r or CFG.pc_radius) + (HACK.on and 0.8 or 0)
+	if at_pc and HACK.on then
+		HACK.t = HACK.t + (dt or 0) / CFG.pc_seconds
+		if HACK.t >= 1 then
+			HACK.on, HACK.t, HACK.done = false, 0.0, 1.6
+			S.alarm_off[vi] = true
+			save_state()
+			log_("alarm disabled at the security PC, vault " .. vi)
 		end
-	else
-		S.pc_progress = 0
+	elseif at_pc then
+		local pressed = world_prompt("pc", vi, v.pc, v.pc.auto and 0 or 0.5, v.pc.auto and 1.0 or 0.3, "DISABLE THE VAULT ALARM", dt or 0)
+		if pressed then
+			HACK.on, HACK.t, HACK.done = true, 0.0, 0.0
+		elseif not WP.pc.id then
+			if (vise.input.is_down("E") == true or pad_down("Y")) then
+				HACK.on, HACK.t, HACK.done = true, 0.0, 0.0
+			else
+				lines[#lines + 1] = "Hold " .. btn("E", "Y") .. ": cut the alarm"
+			end
+		end
+	elseif HACK.on then
+		HACK.on, HACK.t = false, 0.0
+		toast("Alarm hack interrupted.")
 	end
 
 	if v and not S.alarm_off[vi] and S.mode == "idle" and in_bank_interior(vi, v, x, y, z) then
@@ -1796,9 +2436,14 @@ vise.on_tick(function(dt: number)
 			elseif CFG.kit_required and KIT.charges < 1 then
 				lines[#lines + 1] = "No charges - see Yasmani"
 			else
-				lines[#lines + 1] = (pad_on() and "Press Y" or "Hold E") .. ": drill the vault"
-					.. (CFG.kit_required and string.format("  [%d charge%s]", KIT.charges, KIT.charges == 1 and "" or "s") or "")
-				if (vise.input.is_down("E") == true or pad_down("Y")) then
+				local ptext = "DRILL THE VAULT" .. (CFG.kit_required
+					and string.format(" (%d CHARGE%s)", KIT.charges, KIT.charges == 1 and "" or "S") or "")
+				local ppressed = drill_prompt(vi, v.door, ptext, dt or 0)
+				if not DRILL_P.id then
+					lines[#lines + 1] = (pad_on() and "Press Y" or "Press F") .. ": drill the vault"
+						.. (CFG.kit_required and string.format("  [%d charge%s]", KIT.charges, KIT.charges == 1 and "" or "s") or "")
+				end
+				if (ppressed or vise.input.is_down("F") == true or pad_down("Y")) then
 					if v.auto_door then
 						v.door = { x = x, y = y, z = z, h = nat(N.GET_ENTITY_HEADING, ped) or 0.0 }
 						v.auto_door = nil
@@ -1829,6 +2474,16 @@ vise.on_tick(function(dt: number)
 									placed_start = true
 								end
 							end
+						end
+					end
+					do
+						local before = nat(N.GET_SELECTED_WEAPON, ped)
+						local unarmed = nat(N.UNARMED_HASH, ped)
+						if type(unarmed) ~= "number" or unarmed == 0 then unarmed = 0xA2719263 end
+						if type(before) == "number" and before ~= unarmed then
+							nat(N.SET_CURRENT_WEAPON, ped, unarmed, true, 0, false, false, 0)
+							log_(string.format("holster: weapon 0x%08X -> 0x%08X", before,
+								tonumber(nat(N.GET_SELECTED_WEAPON, ped)) or 0))
 						end
 					end
 					S.mode = "drilling"
@@ -1996,12 +2651,20 @@ vise.on_tick(function(dt: number)
 			S.cleared_once = false
 		end
 		if in_bank_interior(bvi, bv, x, y, z) then
-			lines[#lines + 1] = { "Alarm", S.alarm_off[bvi] and "Cut" or "Armed", not S.alarm_off[bvi] }
-			lines[#lines + 1] = { "Cloud CCTV", S.footage_off[bvi] and "Wiped" or (bv.server and "Recording" or "Not mapped"),
-				not S.footage_off[bvi] }
-			if CFG.kit_required then
-				lines[#lines + 1] = KIT.drill and { "Drill charges", tostring(KIT.charges), KIT.charges < 1 }
-					or { "Drill", "None", true }
+			if CFG.status_badges and UI then
+				STATUS.badges = {
+					alarm = not S.alarm_off[bvi],
+					cctv = (not S.footage_off[bvi]) and bv.server ~= nil,
+					drill = CFG.kit_required and (KIT.drill and KIT.charges or -1) or nil,
+				}
+			else
+				lines[#lines + 1] = { "Alarm", S.alarm_off[bvi] and "Cut" or "Armed", not S.alarm_off[bvi] }
+				lines[#lines + 1] = { "Cloud CCTV", S.footage_off[bvi] and "Wiped" or (bv.server and "Recording" or "Not mapped"),
+					not S.footage_off[bvi] }
+				if CFG.kit_required then
+					lines[#lines + 1] = KIT.drill and { "Drill charges", tostring(KIT.charges), KIT.charges < 1 }
+						or { "Drill", "None", true }
+				end
 			end
 		end
 	end
@@ -2049,6 +2712,9 @@ vise.on_tick(function(dt: number)
 
 	S.hud_lines = lines
 	STATUS.lines = lines
+	for slot, P in WP do
+		if not P.want and P.id then wp_drop(slot) end
+	end
 end)
 
 if vise.ui.available() then
@@ -2062,7 +2728,7 @@ if vise.ui.available() then
 			vise.ui.draw_text(68, y, lines[i], 1, 1, 1, 1)
 			y = y + 36
 		end
-		if S.mode == "drilling" then
+		if S.mode == "drilling" and not (CFG.native_gauges and UI) then
 			vise.ui.draw_rect(56, y, 320, 14, 0.16, 0.16, 0.16, 0.8, 3)
 			vise.ui.draw_rect(56, y, 320 * S.progress, 14, 0.9, 0.67, 0.16, 1, 3)
 			y = y + 30
@@ -2142,6 +2808,12 @@ if vise.ui.available() then
 end
 
 load_vaults()
+do
+	local ok, b = pcall(vise.storage.get, "badges")
+	if ok and type(b) == "table" then
+		CFG.badge_dx, CFG.badge_dy = tonumber(b.dx) or CFG.badge_dx, tonumber(b.dy) or CFG.badge_dy
+	end
+end
 load_state()
 pcall(vise.storage.set, "alarm_guard", 0)
 load_kit()
