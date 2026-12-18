@@ -6,7 +6,7 @@ Rob the 8 bank vaults of Leonida yourself, as Lucia. Get a vault kit from Yasman
 wipe the cloud CCTV, drill the vault door in a minigame modelled on the story's heist drill, take the cash
 and get away clean.
 
-![Lucia drilling a vault door, with the drill minigame](images/showcase.gif)
+![Drilling the vault door, then the vault opens](images/drill_vault.gif)
 
 ### [Download the mod (Releases)](https://github.com/SIEMIPIER/Bank-Heist-Mod/releases)
 
@@ -63,8 +63,6 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
    **Drill the vault** (or press **F**, controller **Y**). Lucia puts her gun away and starts drilling. Keep both
    rings' fill in their pink zones: **Q** and **E**, or **LT** and **RT**. Outside the zones the drill between
    the rings heats up (white, orange, glowing red) and jams. **B** stops. When the door swings, step back.
-
-![Drilling the vault door, then the vault opens](images/drill_vault.gif)
 
 6. **Take the cash** with the game's own prompt and leave. With the CCTV wiped it is a clean getaway;
    with the alarm still armed you get 3 stars when the vault opens.
