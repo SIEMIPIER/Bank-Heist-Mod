@@ -10,6 +10,12 @@
 // last 6 s, so if the mod stops, crashes or you leave, every alarm works normally again within seconds.
 // Nothing else is changed: any other call of this native, and every call outside a cut bank, runs as before.
 // Log: bhm_alarm_guard.log next to vise.log.
+//
+// 0.2.0 (logging only): the game still sounds the alarm in a cut bank through another route. This build also
+// watches the robbery-site natives _SET_ROBBERY_SITE_STATE (0x4BE4B4294A8DD724, handler RVA 0x0446A470) and
+// _TRIGGER_ROBBERY_SITE_PED_REACTION (0x8540D7475BA32A23, RVA 0x0446A870) and logs every call (site, values,
+// guard on/off) - it changes nothing yet. Handler RVAs from modsdk's game/gta6/natives.tsv (MIT, (c) jack),
+// build 1.0.2.1.
 
 #include <windows.h>
 
@@ -26,6 +32,9 @@
 namespace {
 
 constexpr uint64_t kTriggerAlarmRva = 0x0446A810; // SCRIPT::_TRIGGER_ROBBERY_SITE_ALARM handler, build 1.0.2.1
+constexpr uint64_t kSetSiteStateRva = 0x0446A470; // SCRIPT::_SET_ROBBERY_SITE_STATE handler (log only)
+constexpr uint64_t kPedReactionRva = 0x0446A870;  // SCRIPT::_TRIGGER_ROBBERY_SITE_PED_REACTION handler (log only)
+constexpr uint32_t kMaxWatchLines = 600;          // log cap for the two watched natives per game session
 constexpr ULONGLONG kFreshMs = 6000;              // guard counts while bhm.json was written in the last 6 s
 
 // A GTA VI native handler: void(ctx*), ctx -> 32-byte-aligned arg/result qword arrays (VISE core/object_spawn.hpp)
@@ -38,6 +47,9 @@ struct NativeCall {
 using Handler = void (*)(NativeCall*);
 
 Handler g_original = nullptr;
+Handler g_orig_state = nullptr;
+Handler g_orig_react = nullptr;
+std::atomic<uint32_t> g_watch_lines{0};
 std::atomic<bool> g_guard{false};
 std::atomic<uint32_t> g_dropped{0};
 std::string g_dir;   // runner bin folder (where vise.log is)
@@ -70,6 +82,36 @@ void detour(NativeCall* call)
         return;
     }
     g_original(call);
+}
+
+uint32_t lo32(NativeCall* call, int i)
+{
+    return (call && call->args && i < call->arg_count) ? static_cast<uint32_t>(call->args[i]) : 0;
+}
+
+bool watch_line()
+{
+    return g_watch_lines.fetch_add(1, std::memory_order_relaxed) < kMaxWatchLines;
+}
+
+// 0.2.0: log only - which robbery-site state does the game set when the alarm goes off?
+void detour_state(NativeCall* call)
+{
+    if (watch_line()) {
+        note("SET_ROBBERY_SITE_STATE site 0x%08X state %d (guard %s, %d args)", lo32(call, 0),
+             static_cast<int32_t>(lo32(call, 1)), g_guard.load() ? "ON" : "off", call ? call->arg_count : -1);
+    }
+    g_orig_state(call);
+}
+
+void detour_react(NativeCall* call)
+{
+    if (watch_line()) {
+        note("PED_REACTION site 0x%08X args %d: %08X %08X %08X %08X %08X %08X %08X (guard %s)", lo32(call, 0),
+             call ? call->arg_count : -1, lo32(call, 1), lo32(call, 2), lo32(call, 3), lo32(call, 4),
+             lo32(call, 5), lo32(call, 6), lo32(call, 7), g_guard.load() ? "ON" : "off");
+    }
+    g_orig_react(call);
 }
 
 // Reads bhm.json every 250 ms: guard on while it holds "alarm_guard" with a number > 0 and is fresh.
@@ -125,7 +167,7 @@ extern "C" __declspec(dllexport) vise_status_t VISE_CALL vise_plugin_init(const 
     info->abi_major = VISE_ABI_MAJOR;
     info->abi_minor = 6;
     info->name = sv("bhm-alarm-guard");
-    info->version = sv("0.1.0");
+    info->version = sv("0.2.0");
     info->author = sv("bank-heist-mod");
 
     InitializeCriticalSection(&g_log_lock);
@@ -158,6 +200,23 @@ extern "C" __declspec(dllexport) vise_status_t VISE_CALL vise_plugin_init(const 
         host->log(host->ctx, VISE_LOG_WARN, sv(msg));
         note("%s", msg);
         return VISE_OK; // stay loaded but harmless
+    }
+    // 0.2.0: the two watched natives (log only); either may fail without touching the alarm hook above
+    struct Extra { uint64_t rva; void* detour; Handler* orig; const char* name; };
+    const Extra extras[] = {
+        { kSetSiteStateRva, reinterpret_cast<void*>(&detour_state), &g_orig_state, "_SET_ROBBERY_SITE_STATE" },
+        { kPedReactionRva, reinterpret_cast<void*>(&detour_react), &g_orig_react, "_TRIGGER_ROBBERY_SITE_PED_REACTION" },
+    };
+    for (const Extra& e : extras) {
+        vise_hook_desc_v1 x{};
+        x.size = sizeof x;
+        x.target_rva = e.rva;
+        x.detour = e.detour;
+        x.original = reinterpret_cast<void**>(e.orig);
+        vise_handle_t xh{};
+        const vise_status_t xs = host->register_hook(host->ctx, &x, &xh);
+        if (xs == VISE_OK && *e.orig) note("watching %s (RVA 0x%llX, log only)", e.name, static_cast<unsigned long long>(e.rva));
+        else note("could not watch %s (status %d)", e.name, xs);
     }
     if (HANDLE t = CreateThread(nullptr, 0, watcher, nullptr, 0, nullptr)) CloseHandle(t);
     host->log(host->ctx, VISE_LOG_INFO, sv("bhm-alarm-guard: vault alarm hook active"));

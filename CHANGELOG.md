@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.0 - 2026-12-18
+
+Requires VISE 0.7.1 (it fixes the laggy pause map). VISE 0.8 is not supported yet: it refuses to place the drill.
+
+- Yasmani's vault kit: Yasmani gets in touch once you have finished the story mission VCIA Takedown
+  (setting `kit_after_story`; off = about 20 seconds after loading in, as before).
+- The drill lies on his counter: use the game's prompt **Take the Vault Kit** on it and Lucia picks it up,
+  looks it over (the drill revs once) and puts it away, then VAULT KIT ACQUIRED.
+- Buying charges: the game's prompt **Buy Drill Charges** on his counter opens the game's own list of packs.
+- Alarm box: cut it with the game's prompt **Cut the vault alarm**, like the security PC.
+- Drilling: a progress bar above the gauges in the game's minigame look (DRILLING / DRILL JAMMED) and the stop
+  button as the game's own button hint. The BANK JOB box is gone.
+- Every message (vault open, recordings destroyed, clean getaway, purchases ...) now shows as a short
+  game-style caption in the middle of the screen instead of a text box.
+- With the alarm cut, no wanted stars flash inside the bank any more (unless a witness calls the police);
+  setting `hold_wanted`.
+- The vault kit pickup loads all its animations first, so it plays fully in a freshly started game.
+- Alarm plugin 0.2.0: also logs the game's other robbery-site calls (for bug reports).
+- New setting `jason_can_drill` (off): lets Jason drill the vault too. Untested.
+- `kit_required = false` (no Yasmani, unlimited drill uses from the start) is now explained in the README.
+
 ## 0.9.9 (beta) - the UI overhaul
 
 Everything on screen now looks and works like the game's own UI.

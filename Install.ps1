@@ -1,4 +1,4 @@
-# Install.ps1 - installs Bank Heist Mod 0.9.9 into a VISE 0.7.0 game folder.
+# Install.ps1 - installs Bank Heist Mod 1.0.0 into a VISE 0.7.1 game folder.
 # Double-click Install.bat, or:  powershell -ExecutionPolicy Bypass -File Install.ps1 -GameDir "<your game folder>"
 #
 # It copies 10 files (listed in bhm-install.txt afterwards). It never touches the game's own files,
@@ -9,7 +9,7 @@
 param([string]$GameDir)
 $ErrorActionPreference = 'Stop'
 
-$Version = '0.9.9'
+$Version = '1.0.0'
 $Here = $PSScriptRoot
 $Files = @(
     'scripts\bhm.luau',
@@ -50,20 +50,22 @@ $Bin = $null
 foreach ($c in @((Join-Path $GameDir 'bin'), $GameDir)) {
     if (Test-Path -LiteralPath (Join-Path $c 'vise_core.dll')) { $Bin = (Resolve-Path -LiteralPath $c).Path; break }
 }
-if (-not $Bin) { Fail "no VISE found in '$GameDir' (looked for bin\vise_core.dll). Install VISE 0.7.0 first." }
+if (-not $Bin) { Fail "no VISE found in '$GameDir' (looked for bin\vise_core.dll). Install VISE 0.7.1 first." }
 
 # VISE version + the parts the mod needs
 $bundle = Join-Path $Bin 'vise-bundle.json'
 if (Test-Path -LiteralPath $bundle) {
     try { $vv = (Get-Content -LiteralPath $bundle -Raw | ConvertFrom-Json).version } catch { $vv = $null }
-    if ($vv -and $vv -notlike '0.7.*') {
-        Write-Host "Warning: this mod is made for VISE 0.7.x, this folder has VISE $vv (Yasmani's lines need 0.7.0)." -ForegroundColor Yellow
+    if ($vv -and $vv -like '0.8.*') {
+        Write-Host "Warning: this folder has VISE $vv. On VISE 0.8 the mod cannot place the drill (Yasmani's counter, the vault door). Use VISE 0.7.1." -ForegroundColor Yellow
+    } elseif ($vv -and $vv -notlike '0.7.*') {
+        Write-Host "Warning: this mod is made for VISE 0.7.1, this folder has VISE $vv." -ForegroundColor Yellow
     }
 } else {
     Write-Host "Warning: could not read the VISE version (no vise-bundle.json)." -ForegroundColor Yellow
 }
-if (-not (Test-Path -LiteralPath (Join-Path $Bin 'scripts\lib\ui_kit.luau'))) { Fail "VISE's UI kit (bin\scripts\lib\ui_kit.luau) is missing. Reinstall VISE 0.7.0." }
-if (-not (Test-Path -LiteralPath (Join-Path $Bin 'plugins\vise-luau.asi'))) { Fail "VISE's Luau runtime (bin\plugins\vise-luau.asi) is missing. Reinstall VISE 0.7.0." }
+if (-not (Test-Path -LiteralPath (Join-Path $Bin 'scripts\lib\ui_kit.luau'))) { Fail "VISE's UI kit (bin\scripts\lib\ui_kit.luau) is missing. Reinstall VISE 0.7.1." }
+if (-not (Test-Path -LiteralPath (Join-Path $Bin 'plugins\vise-luau.asi'))) { Fail "VISE's Luau runtime (bin\plugins\vise-luau.asi) is missing. Reinstall VISE 0.7.1." }
 
 # the game holds VISE's files open while it runs: then the plugin cannot be replaced
 function Test-InUse([string]$p) {
