@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.0"
+local MOD_VERSION = "1.0.1"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -47,6 +47,10 @@ local CFG = {
 	badge_dy = 0,                  -- move the badge row down (+) / up (-) in screen units
 	native_gauges = true,          -- drill gauges in the game's own HUD style (game glow + buttons); false = the old dials
 	mg_mouse = false,              -- also use the mouse buttons (off: the left button would fire a weapon in hand)
+	key_ring_left = "Q",           -- presses the left drill ring
+	key_ring_right = "E",          -- presses the right drill ring
+	key_stop = "X",                -- stops drilling (Backspace always works too)
+	key_drill = "F",               -- starts the drill at the door (the game's prompt works as well)
 	mg_pad_follow = 3.0,           -- how fast a needle follows its controller trigger
 	drill_sound = true,            -- drill sounds (scripts\bhm_sounds\)
 	drill_sound_volume = 1.0,      -- drill sound volume
@@ -78,6 +82,9 @@ local CFG = {
 	drill_roll = 270.0,            -- drill leaned left/right (degrees)
 	drill_yaw = 95.0,              -- drill turned from Lucia's heading (degrees)
 }
+for _, k in ipairs({ "key_ring_left", "key_ring_right", "key_stop", "key_drill" }) do
+	CFG[k] = string.upper(tostring(CFG[k] or ""))
+end
 
 local CASH_KEYS = {
 	"0x4AC0C875D0CA22B7", "0x6AEB78E1D02E5460", "0x7B6FEE9FCA26241B", "0x8670CFF00E6A21A2",
@@ -1520,8 +1527,8 @@ end
 
 local function mg_tick(dt: number): string
 	local half = CFG.mg_zone / 2
-	local left = key_name("Q") or (CFG.mg_mouse and key_vk(0x02))
-	local right = key_name("E") or (CFG.mg_mouse and key_vk(0x01))
+	local left = key_name(CFG.key_ring_left) or (CFG.mg_mouse and key_vk(0x02))
+	local right = key_name(CFG.key_ring_right) or (CFG.mg_mouse and key_vk(0x01))
 	local lt, rt = math.clamp(pad_axis("LT"), 0, 1), math.clamp(pad_axis("RT"), 0, 1)
 	local function follow(cur: number, target: number): number
 		local d = target - cur
@@ -1562,7 +1569,7 @@ local function mg_tick(dt: number): string
 		end
 	end
 	return string.format("Drilling %d%%   %s/%s   %s: stop", math.floor(S.progress * 100),
-		btn("Q", "LT"), btn("E", "RT"), btn("X", "B"))
+		btn(CFG.key_ring_left, "LT"), btn(CFG.key_ring_right, "RT"), btn(CFG.key_stop, "B"))
 end
 
 local GAME_HUD_SET = "0xF8BC25F8571FC0C1"
@@ -1872,12 +1879,12 @@ if UI then
 				if p > 0 then Draw.rect(cx - bw / 2, by, bw * p, 5, jam and { 150, 60, 100, 1 } or PINK) end
 				if not GAUGE.bound then
 					GAUGE.bound = true
-					pcall(UI.input.bind, "bhm_stop", { "X" }, { "B" }, "X", "B")
+					pcall(UI.input.bind, "bhm_stop", { CFG.key_stop }, { "B" }, CFG.key_stop, "B")
 				end
 				pcall(UI.hints, { { "bhm_stop", "Stop drilling" } })
 			end
-			gauge(cx - 78, cy, MG.a, MG.za, MG.ina, "btn_lt", "Q")
-			gauge(cx + 78, cy, MG.b, MG.zb, MG.inb, "btn_rt", "E")
+			gauge(cx - 78, cy, MG.a, MG.za, MG.ina, "btn_lt", CFG.key_ring_left)
+			gauge(cx + 78, cy, MG.b, MG.zb, MG.inb, "btn_rt", CFG.key_ring_right)
 			local heat = math.clamp(MG.heat, 0, 1)
 			if GRING.drill then
 				GRING.t = GRING.t + (dt or 0)
@@ -2854,10 +2861,10 @@ vise.on_tick(function(dt: number)
 					and string.format(" (%d CHARGE%s)", KIT.charges, KIT.charges == 1 and "" or "S") or "")
 				local ppressed = drill_prompt(vi, v.door, ptext, dt or 0)
 				if not DRILL_P.id then
-					lines[#lines + 1] = (pad_on() and "Press Y" or "Press F") .. ": drill the vault"
+					lines[#lines + 1] = (pad_on() and "Press Y" or ("Press " .. CFG.key_drill)) .. ": drill the vault"
 						.. (CFG.kit_required and string.format("  [%d charge%s]", KIT.charges, KIT.charges == 1 and "" or "s") or "")
 				end
-				if (ppressed or vise.input.is_down("F") == true or pad_down("Y")) then
+				if (ppressed or key_name(CFG.key_drill) or pad_down("Y")) then
 					if v.auto_door then
 						v.door = { x = x, y = y, z = z, h = nat(N.GET_ENTITY_HEADING, ped) or 0.0 }
 						v.auto_door = nil
@@ -2961,7 +2968,7 @@ vise.on_tick(function(dt: number)
 			lines[#lines + 1] = "Drill position saved"
 			log_(string.format("drill_fit: side=%.2f up=%.2f gap=%.2f yaw=%d pitch=%d roll=%d",
 				CFG.drill_side, CFG.drill_up, CFG.drill_gap, CFG.drill_yaw, CFG.drill_pitch, CFG.drill_roll))
-		elseif key_name("BACK") or key_name("X") or pad_just("B") then
+		elseif key_name("BACK") or key_name(CFG.key_stop) or pad_just("B") then
 			stop_drilling(ped, "Drilling stopped.")
 		elseif CFG.drill_minigame then
 			local mg_line = mg_tick(dt or 0)

@@ -1,6 +1,6 @@
 ![Bank Heist Mod - rob the 8 vaults of Leonida as Lucia](images/banner.png)
 
-# Bank Heist Mod 1.0.0
+# Bank Heist Mod 1.0.1
 
 Rob the 8 bank vaults of Leonida yourself, as Lucia. Get a vault kit from Yasmani, cut the bank's alarm,
 wipe the cloud CCTV, drill the vault door in a minigame modelled on the story's heist drill, take the cash
@@ -10,9 +10,8 @@ and get away clean.
 
 ### [Download the mod (Releases)](https://github.com/SIEMIPIER/Bank-Heist-Mod/releases)
 
-> **Requires VISE 0.7.1.** (VISE 0.8 is not supported yet: it cannot place the drill.) This mod does nothing
-> without VISE: install it first and check that its own
-> scripts run.
+> **Requires VISE 0.7.1 or 0.9.** (Not VISE 0.8: it cannot place the drill.) Works with VODKA and with game folders that have VISE in `bin`.
+> This mod does nothing without VISE: install it first and check that its own scripts run.
 >
 > **Lucia only (for now).** Only Lucia can drill a vault. As Jason you can still cut the alarm and wipe the
 > CCTV, but the drill won't start (an untested setting lets him try, see Settings).
@@ -22,7 +21,9 @@ Offline single player only. A VISE Luau script plus a small VISE plugin. Contain
 ## Requirements
 
 - GTA VI **1.0.2.1**.
-- **VISE 0.7.1**, installed and working (VISE's own example scripts run). The installer checks for it.
+- **VISE 0.7.1 or 0.9**, installed and working (VISE's own example scripts run). The installer checks for it.
+  On VODKA: install VISE in VODKA's **Mods -> VISE** tab (the **Native mods** switch is a different loader and
+  does not run VISE scripts).
 - Windows 10/11.
 - Play as **Lucia** for the vault drill.
 
@@ -30,15 +31,17 @@ Offline single player only. A VISE Luau script plus a small VISE plugin. Contain
 
 1. Close the game.
 2. Unzip this folder anywhere.
-3. Double-click **Install.bat** and paste your game folder (the folder with `bin\vise_core.dll` in it,
-   or that `bin` folder itself).
-4. Start the game as usual. `bin\vise.log` should show `Bank Heist Mod v1.0.0 loaded` and
-   `bhm-alarm-guard: vault alarm hook active`.
+3. Double-click **Install.bat**. If VODKA is set up, it finds VODKA's runner by itself and asks you to confirm.
+   Otherwise paste your folder: the game folder (with `bin\vise_core.dll`) or that `bin` folder;
+   VODKA - the folder with `vodka.exe` (or the VODKA folder above it).
+4. Start the game as usual. `vise.log` next to the runner (usually `bin\vise.log`) should show
+   `Bank Heist Mod v1.0.1 loaded` and `bhm-alarm-guard: vault alarm hook active`.
 
-Manual install: copy the `bin` folder from this zip over your game's `bin` folder (it only adds
-`scripts\bhm.luau`, `scripts\bhm_sounds\`, `scripts\bhm_images\` and `plugins\bhm-alarm-guard.asi`).
+Manual install: copy the CONTENTS of the zip's `bin` folder into the folder where VISE sits (usually the game's
+`bin` folder; VODKA: the folder with `vodka.exe`). It only adds `scripts\bhm.luau`, `scripts\bhm_sounds\`,
+`scripts\bhm_images\` and `plugins\bhm-alarm-guard.asi`.
 
-Updating: run the new Install.bat. Your progress is kept; the old files go to `bin\bhm-backup-<date>\`.
+Updating: run the new Install.bat. Your progress is kept; the old files go to `bhm-backup-<date>\` next to them.
 
 ## How to play
 
@@ -61,7 +64,7 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
 
 5. **Drill the vault (Lucia only - Jason can't drill yet).** At the vault door use the game's prompt
    **Drill the vault** (or press **F**, controller **Y**). Lucia puts her gun away and starts drilling. Keep both
-   rings' fill in their pink zones: **Q** and **E**, or **LT** and **RT**. Outside the zones the drill between
+   rings' fill in their pink zones: **Q** and **E** (or your own keys, see Settings), or **LT** and **RT**. Outside the zones the drill between
    the rings heats up (white, orange, glowing red) and jams. **B** stops. When the door swings, step back.
 
 6. **Take the cash** with the game's own prompt and leave. With the CCTV wiped it is a clean getaway;
@@ -69,9 +72,13 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
 
 ## Settings
 
-Open `bin\scripts\bhm.luau` in a text editor; the settings are in the `CFG = {` block at the top
+Open `scripts\bhm.luau` in a text editor (in the folder where VISE sits: usually `bin`, on VODKA the folder
+with `vodka.exe`); the settings are in the `CFG = {` block at the top
 (drill time, charge prices, minigame difficulty, sound volume ...). Save and reload scripts / restart the game.
 
+- **Drill keys (keyboard):** `key_ring_left = "Q"`, `key_ring_right = "E"`, `key_stop = "X"` and
+  `key_drill = "F"`. Put any key there: a letter, or a name like `"SPACE"`, `"SHIFT"` or `"NUMPAD4"`. The
+  on-screen hints show your keys. Controller buttons don't change.
 - `kit_after_story = false`: Yasmani gets in touch about 20 seconds after you load in, without waiting for
   VCIA Takedown.
 - `kit_required = false`: no Yasmani at all; you can drill from the start, with unlimited uses.
@@ -79,7 +86,7 @@ Open `bin\scripts\bhm.luau` in a text editor; the settings are in the `CFG = {` 
   Lucia, so it may look wrong or not work at all.
 - `mapping_menu = true` turns on the **F9** mapping menu (controller: hold View + D-pad down), for fixing a
   vault spot yourself, and for **moving the badges** (MOVE THE BADGES: Enter, then the arrow keys).
-  What you save is kept in `bin\scripts\.data\bhm.json`.
+  What you save is kept in `scripts\.data\bhm.json`.
 
 ## Uninstall
 
@@ -92,7 +99,7 @@ Double-click **Uninstall.bat**. It removes the mod's files and asks whether to d
 - Inside a bank whose alarm you cut, the game's wanted level is held at 0 unless a witness calls the police
   (setting `hold_wanted`). If you ever see the vault alarm sound in a cut bank, please open an issue with
   `bin\bhm_alarm_guard.log`.
-- Made and tested on GTA VI 1.0.2.1 with VISE 0.7.1 only. On VISE 0.8 the drill is not placed (on the counter or the door) - stay on 0.7.1 for now. The alarm plugin hooks game functions by address
+- Made and tested on GTA VI 1.0.2.1 with VISE 0.7.1 and 0.9. On VISE 0.8 the drill is not placed (on the counter or the door). The alarm plugin hooks game functions by address
   and switches itself off (logged in `bin\bhm_alarm_guard.log`) if VISE cannot hook it.
 
 ## License

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 - unreleased
+
+- The drill's keyboard keys can be changed in the settings: `key_ring_left`, `key_ring_right`, `key_stop`
+  and `key_drill` (asked for by a player). The on-screen hints show the keys you picked.
+- Works with VISE 0.9 as well as 0.7.1 (VISE 0.8 still cannot place the drill).
+- The installer works with VODKA: it finds VODKA's runner by itself, or takes the folder with `vodka.exe`
+  (also a VODKA built from source, `target\release`). The uninstaller finds it the same way.
+
 ## 1.0.0 - 2026-12-18
 
 Requires VISE 0.7.1 (it fixes the laggy pause map). VISE 0.8 is not supported yet: it refuses to place the drill.
