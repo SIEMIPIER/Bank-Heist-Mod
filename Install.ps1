@@ -1,4 +1,4 @@
-# Install.ps1 - installs Bank Heist Mod 1.0.1 into a VISE game folder (VODKA and other runners).
+# Install.ps1 - installs Bank Heist Mod 1.0.3 into a VISE game folder (VODKA and other runners).
 # Double-click Install.bat, or:  powershell -ExecutionPolicy Bypass -File Install.ps1 -GameDir "<your game folder>"
 # Without -GameDir it looks for VODKA's / AmericasLauncher's runner first, then asks.
 #
@@ -10,7 +10,7 @@
 param([string]$GameDir)
 $ErrorActionPreference = 'Stop'
 
-$Version = '1.0.1'
+$Version = '1.0.3'
 $Here = $PSScriptRoot
 $Files = @(
     'scripts\bhm.luau',
@@ -139,15 +139,16 @@ $bundle = Join-Path $Bin 'vise-bundle.json'
 if (Test-Path -LiteralPath $bundle) {
     try { $vv = (Get-Content -LiteralPath $bundle -Raw | ConvertFrom-Json).version } catch { $vv = $null }
     Write-Host "VISE $vv found."
-    if ($vv -and $vv -like '0.8.*') {
-        Write-Host "Warning: on VISE 0.8 the mod cannot place the drill (Yasmani's counter, the vault door). Update VISE to 0.9 or newer." -ForegroundColor Yellow
-    } elseif ($vv -and -not ($vv -like '0.7.*' -or $vv -like '0.9.*')) {
-        Write-Host "Warning: this mod is tested with VISE 0.7.1 and 0.9; this folder has VISE $vv." -ForegroundColor Yellow
+    $new = $false
+    if ($vv -match '^v?(\d+)\.(\d+)') { $new = ([int]$Matches[1] -gt 0) -or ([int]$Matches[2] -ge 9) }
+    if ($vv -and -not $new) {
+        Fail "this folder has VISE $vv. Bank Heist Mod $Version needs VISE 0.9 or newer: update VISE first (VODKA: Mods -> VISE)."
     }
 } else {
     Write-Host "Warning: could not read the VISE version (no vise-bundle.json)." -ForegroundColor Yellow
 }
 if (-not (Test-Path -LiteralPath (Join-Path $Bin 'scripts\lib\ui_kit.luau'))) { Fail "VISE's UI kit (bin\scripts\lib\ui_kit.luau) is missing. Reinstall VISE." }
+if (-not (Test-Path -LiteralPath (Join-Path $Bin 'scripts\lib\prompt_helpers.luau'))) { Fail "VISE's prompt helpers (bin\scripts\lib\prompt_helpers.luau) are missing. Update VISE to 0.9 or newer." }
 if (-not (Test-Path -LiteralPath (Join-Path $Bin 'plugins\vise-luau.asi'))) { Fail "VISE's Luau runtime (bin\plugins\vise-luau.asi) is missing. Reinstall VISE." }
 
 # the game holds VISE's files open while it runs: then the plugin cannot be replaced

@@ -1,6 +1,6 @@
 ![Bank Heist Mod - rob the 8 vaults of Leonida as Lucia](images/banner.png)
 
-# Bank Heist Mod 1.0.1
+# Bank Heist Mod 1.0.3
 
 Rob the 8 bank vaults of Leonida yourself, as Lucia. Get a vault kit from Yasmani, cut the bank's alarm,
 wipe the cloud CCTV, drill the vault door in a minigame modelled on the story's heist drill, take the cash
@@ -10,7 +10,7 @@ and get away clean.
 
 ### [Download the mod (Releases)](https://github.com/SIEMIPIER/Bank-Heist-Mod/releases)
 
-> **Requires VISE 0.7.1 or 0.9.** (Not VISE 0.8: it cannot place the drill.) Works on any runner that VISE runs on;
+> **Requires VISE 0.9 or newer.** Works on any runner that VISE runs on;
 > the installer finds the usual setups, including VODKA, by itself.
 > This mod does nothing without VISE: install it first and check that its own scripts run.
 >
@@ -18,11 +18,13 @@ and get away clean.
 > CCTV, but the drill won't start (an untested setting lets him try, see Settings).
 
 Offline single player only. A VISE Luau script plus a small VISE plugin. Contains **no game files**.
+All 8 banks and Yasmani's store are built in: there is nothing to set up or map.
 
 ## Requirements
 
 - GTA VI **1.0.2.1**.
-- **VISE 0.7.1 or 0.9**, installed and working (VISE's own example scripts run). The installer checks for it.
+- **VISE 0.9 or newer**, installed and working (VISE's own example scripts run). The installer checks for it
+  and stops on older versions (the mod draws everything with VISE 0.9's UI kit and prompts).
   On VODKA: install VISE in VODKA's **Mods -> VISE** tab (the **Native mods** switch is a different loader and
   does not run VISE scripts).
 - Windows 10/11.
@@ -37,7 +39,7 @@ Offline single player only. A VISE Luau script plus a small VISE plugin. Contain
    sits: your game folder (the one with `bin\vise_core.dll`) or that `bin` folder; on VODKA the folder with
    `vodka.exe`.
 4. Start the game as usual. `vise.log` next to the runner (usually `bin\vise.log`) should show
-   `Bank Heist Mod v1.0.1 loaded` and `bhm-alarm-guard: vault alarm hook active`.
+   `Bank Heist Mod v1.0.3 loaded` and `bhm-alarm-guard: vault alarm hook active`.
 
 Manual install: copy the CONTENTS of the zip's `bin` folder into the folder where VISE sits (usually the game's
 `bin` folder; VODKA: the folder with `vodka.exe`). It only adds `scripts\bhm.luau`, `scripts\bhm_sounds\`,
@@ -57,8 +59,8 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
 2. **Inside the bank** two red badges at the top right show what is still open: the bell (alarm armed) and the
    camera (cloud CCTV recording). The drill badge shows your charges.
 3. **Cut the alarm.** At the bank's security PC press the game's prompt **Disable the vault alarm** and stay at
-   the desk while the hack runs; or use the prompt **Cut the vault alarm** at the alarm box. With the alarm cut, nobody in the bank
-   can raise it, and the vault stays silent. The bell goes away.
+   the desk while the hack runs. With the alarm cut, nobody in the bank can raise it, and the vault stays
+   silent. The bell goes away.
 4. **Wipe the cloud CCTV.** Shoot the server rack (one bank has no rack: shoot its security PC). The camera
    badge goes away.
 
@@ -86,9 +88,8 @@ with `vodka.exe`); the settings are in the `CFG = {` block at the top
 - `kit_required = false`: no Yasmani at all; you can drill from the start, with unlimited uses.
 - `jason_can_drill = true` lets Jason drill the vault too. **Untested**: the drill animations were made for
   Lucia, so it may look wrong or not work at all.
-- `mapping_menu = true` turns on the **F9** mapping menu (controller: hold View + D-pad down), for fixing a
-  vault spot yourself, and for **moving the badges** (MOVE THE BADGES: Enter, then the arrow keys).
-  What you save is kept in `scripts\.data\bhm.json`.
+- **Badge position:** `badge_dx` moves the badge row left (+) or right (-), `badge_dy` down (+) or up (-),
+  in screen units (the screen is 1080 high).
 
 ## Uninstall
 
@@ -96,12 +97,12 @@ Double-click **Uninstall.bat**. It removes the mod's files and asks whether to d
 
 ## Known issues
 
-- The badges sit under the game's weapon display; when the game shows other icons there, move them in the
-  F9 menu (see Settings).
+- The badges sit under the game's weapon display; when the game shows other icons there, move them with
+  `badge_dx` / `badge_dy` (see Settings).
 - Inside a bank whose alarm you cut, the game's wanted level is held at 0 unless a witness calls the police
   (setting `hold_wanted`). If you ever see the vault alarm sound in a cut bank, please open an issue with
   `bin\bhm_alarm_guard.log`.
-- Made and tested on GTA VI 1.0.2.1 with VISE 0.7.1 and 0.9. On VISE 0.8 the drill is not placed (on the counter or the door). The alarm plugin hooks game functions by address
+- Made and tested on GTA VI 1.0.2.1 with VISE 0.9. The alarm plugin hooks game functions by address
   and switches itself off (logged in `bin\bhm_alarm_guard.log`) if VISE cannot hook it.
 
 ## License

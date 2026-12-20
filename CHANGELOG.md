@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.3 - 2026-12-20
+
+Slimmed down: the mod now only does what a heist needs.
+
+- **Needs VISE 0.9 or newer.** Everything is drawn with VISE 0.9's UI kit and the game's own prompts; the old
+  overlay drawing for older VISE versions is gone. The installer stops on older VISE versions, and the mod
+  writes a line to `vise.log` and does not start if VISE's UI kit is missing.
+- **No more searching the world.** All 8 banks (vault door, security PC, server rack, floor outline) and
+  Yasmani's store are built in, so the self-setup is gone: the automatic bank finder (it searched for vault
+  doors every 2 s near a bank), the store-sign search, the cash scan and the backup sweep for the vault door.
+  The vault door is found at its mapped spot.
+- **No alarm box any more.** The alarm is cut at the bank's security PC only.
+- **The F9 mapping menu and the set-up keys are out of the public build**, along with spots saved with them
+  by older versions: the built-in banks are always used. The badge row is moved with the `badge_dx` /
+  `badge_dy` settings instead.
+- **Smoother during a heist:** the HUD (badges, drilling gauges, drill text) no longer makes new tables every
+  frame, and the "you left the bank" checks run 4 times a second.
+- **Idle sooner:** the mod goes to sleep 75 m from a bank or Yasmani's store (was 250 m).
+
+## 1.0.2 - 2026-12-20
+
+- Fixed the small stutters in free roam (thanks for the detailed report on GitHub). Far from every bank and
+  from Yasmani's store, with nothing going on, the mod now only keeps its timers running and does no other
+  work. Close to a bank or the store everything runs as before.
+- The game's native functions are looked up once when the mod loads instead of by name every frame.
+- Less memory churn per frame (no new tables in the HUD every frame).
+
 ## 1.0.1 - 2026-12-20
 
 - The drill's keyboard keys can be changed in the settings: `key_ring_left`, `key_ring_right`, `key_stop`
