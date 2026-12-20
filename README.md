@@ -10,7 +10,8 @@ and get away clean.
 
 ### [Download the mod (Releases)](https://github.com/SIEMIPIER/Bank-Heist-Mod/releases)
 
-> **Requires VISE 0.7.1 or 0.9.** (Not VISE 0.8: it cannot place the drill.) Works with VODKA and with game folders that have VISE in `bin`.
+> **Requires VISE 0.7.1 or 0.9.** (Not VISE 0.8: it cannot place the drill.) Works on any runner that VISE runs on;
+> the installer finds the usual setups, including VODKA, by itself.
 > This mod does nothing without VISE: install it first and check that its own scripts run.
 >
 > **Lucia only (for now).** Only Lucia can drill a vault. As Jason you can still cut the alarm and wipe the
@@ -31,9 +32,10 @@ Offline single player only. A VISE Luau script plus a small VISE plugin. Contain
 
 1. Close the game.
 2. Unzip this folder anywhere.
-3. Double-click **Install.bat**. If VODKA is set up, it finds VODKA's runner by itself and asks you to confirm.
-   Otherwise paste your folder: the game folder (with `bin\vise_core.dll`) or that `bin` folder;
-   VODKA - the folder with `vodka.exe` (or the VODKA folder above it).
+3. Double-click **Install.bat**. It looks for VISE itself (in your launcher's runner folders, VODKA included) and
+   asks you to confirm, or lists what it found so you can pick. If it finds nothing, paste the folder where VISE
+   sits: your game folder (the one with `bin\vise_core.dll`) or that `bin` folder; on VODKA the folder with
+   `vodka.exe`.
 4. Start the game as usual. `vise.log` next to the runner (usually `bin\vise.log`) should show
    `Bank Heist Mod v1.0.1 loaded` and `bhm-alarm-guard: vault alarm hook active`.
 
