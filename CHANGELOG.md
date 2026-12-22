@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.4 - 2026-12-22
+
+Fixes from player reports.
+
+- **Yasmani now also gets in touch on saves past VCIA Takedown or with the story finished.** 1.0.3 only
+  noticed this while a later story mission was open, so players who had finished the story had to change a
+  setting in the file. The mod now also counts it as done once no mission up to VCIA Takedown is open any
+  more (checked for 30 seconds of free roam).
+- **Settings in VISE's menu, no file editing:** Extensions & Custom Menus > Bank Heist Mod has
+  - **Skip the mission check** (Yasmani texts without waiting for VCIA Takedown),
+  - **Give me the vault kit now** (the drill and 2 charges, skipping Yasmani),
+  - the **drill sound** volume (100 / 75 / 50 / 25 / 10 % / off),
+  - **remapping** of the drill keys and controller buttons (start, left ring, right ring, stop), plus reset.
+
+  Kept between sessions.
+- **Controller buttons for the drill can be changed** (also in the file: `pad_drill`, `pad_ring_left`,
+  `pad_ring_right`, `pad_stop`). They were fixed to Y / LT / RT / B before.
+- **The drill is quieter:** the sound now starts at 50 % (was 100 %).
+- **Controller reports:** the mod writes what VISE sees of the controller to `vise.log`
+  (`controller: connected=... backend=... type=... name=...`), and the README lists the controller buttons.
+
 ## 1.0.3 - 2026-12-20
 
 Slimmed down: the mod now only does what a heist needs.

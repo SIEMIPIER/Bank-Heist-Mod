@@ -1,6 +1,6 @@
 ![Bank Heist Mod - rob the 8 vaults of Leonida as Lucia](images/banner.png)
 
-# Bank Heist Mod 1.0.3
+# Bank Heist Mod 1.0.4
 
 Rob the 8 bank vaults of Leonida yourself, as Lucia. Get a vault kit from Yasmani, cut the bank's alarm,
 wipe the cloud CCTV, drill the vault door in a minigame modelled on the story's heist drill, take the cash
@@ -39,7 +39,7 @@ All 8 banks and Yasmani's store are built in: there is nothing to set up or map.
    sits: your game folder (the one with `bin\vise_core.dll`) or that `bin` folder; on VODKA the folder with
    `vodka.exe`.
 4. Start the game as usual. `vise.log` next to the runner (usually `bin\vise.log`) should show
-   `Bank Heist Mod v1.0.3 loaded` and `bhm-alarm-guard: vault alarm hook active`.
+   `Bank Heist Mod v1.0.4 loaded` and `bhm-alarm-guard: vault alarm hook active`.
 
 Manual install: copy the CONTENTS of the zip's `bin` folder into the folder where VISE sits (usually the game's
 `bin` folder; VODKA: the folder with `vodka.exe`). It only adds `scripts\bhm.luau`, `scripts\bhm_sounds\`,
@@ -53,6 +53,9 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
    lets Lucia know he has something to pick up. Go to his store: the drill lies on his counter. Use the game's prompt
    **Take the Vault Kit** on it and Lucia picks it up and looks it over (comes with 2 drill charges). More
    charges: the prompt **Buy Drill Charges** at the same counter opens his list (each vault uses one).
+   **Already past VCIA Takedown or finished the story, and no text from Yasmani?** Open VISE's menu,
+   go to **Extensions & Custom Menus > Bank Heist Mod** and turn on **Skip the mission check**, or pick
+   **Give me the vault kit now**.
 
 ![Lucia picks up the vault kit at Yasmani's counter](images/pickup.gif)
 
@@ -69,20 +72,38 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
 5. **Drill the vault (Lucia only - Jason can't drill yet).** At the vault door use the game's prompt
    **Drill the vault** (or press **F**, controller **Y**). Lucia puts her gun away and starts drilling. Keep both
    rings' fill in their pink zones: **Q** and **E** (or your own keys, see Settings), or **LT** and **RT**. Outside the zones the drill between
-   the rings heats up (white, orange, glowing red) and jams. **B** stops. When the door swings, step back.
+   the rings heats up (white, orange, glowing red) and jams. **X** / **B** stops. When the door swings, step back.
 
 6. **Take the cash** with the game's own prompt and leave. With the CCTV wiped it is a clean getaway;
    with the alarm still armed you get 3 stars when the vault opens.
 
 ## Settings
 
-Open `scripts\bhm.luau` in a text editor (in the folder where VISE sits: usually `bin`, on VODKA the folder
+**In game:** VISE's menu, **Extensions & Custom Menus > Bank Heist Mod**:
+
+- **Skip the mission check (VCIA Takedown done):** Yasmani texts you without waiting for VCIA Takedown. For
+  saves past it or with the story finished; the mod also finds this by itself after about 30 seconds of free roam.
+- **Give me the vault kit now:** skips Yasmani; you get the drill and 2 charges at once.
+- **Drill sound:** select it to step through 100, 75, 50, 25, 10 % and off (default 50 %).
+- **Start drilling / Left ring / Right ring / Stop drilling:** your keyboard key and controller button for each.
+  Select one, close the menu, then hold the new key or controller button for 1 second (you have 10 seconds).
+  W, A, S, D and the keys that work the menu can't be used. **Reset keys and buttons** goes back to the defaults.
+
+All of it is kept between sessions.
+
+**Controller:** by default Y starts the drill, LT / RT press the drill rings (by how far you press them) and
+B stops; Y also uses the security PC and Yasmani's prompts (that one can't be changed). The mod reads the controller through VISE; the hints switch to controller buttons when VISE sees one.
+If the controller does nothing, look for the line `controller: connected=...` in `vise.log` (next to the
+runner's exe) and add it to your report.
+
+**Everything else** is in the file: open `scripts\bhm.luau` in a text editor (in the folder where VISE sits: usually `bin`, on VODKA the folder
 with `vodka.exe`); the settings are in the `CFG = {` block at the top
 (drill time, charge prices, minigame difficulty, sound volume ...). Save and reload scripts / restart the game.
 
 - **Drill keys (keyboard):** `key_ring_left = "Q"`, `key_ring_right = "E"`, `key_stop = "X"` and
   `key_drill = "F"`. Put any key there: a letter, or a name like `"SPACE"`, `"SHIFT"` or `"NUMPAD4"`. The
-  on-screen hints show your keys. Controller buttons don't change.
+  on-screen hints show your keys. Controller: `pad_drill`, `pad_ring_left`, `pad_ring_right`, `pad_stop`.
+  What you set in VISE's menu wins over the file.
 - `kit_after_story = false`: Yasmani gets in touch about 20 seconds after you load in, without waiting for
   VCIA Takedown.
 - `kit_required = false`: no Yasmani at all; you can drill from the start, with unlimited uses.

@@ -1,4 +1,4 @@
-# Install.ps1 - installs Bank Heist Mod 1.0.3 into a VISE game folder (VODKA and other runners).
+# Install.ps1 - installs Bank Heist Mod 1.0.4 into a VISE game folder (VODKA and other runners).
 # Double-click Install.bat, or:  powershell -ExecutionPolicy Bypass -File Install.ps1 -GameDir "<your game folder>"
 # Without -GameDir it looks for VODKA's / AmericasLauncher's runner first, then asks.
 #
@@ -10,7 +10,7 @@
 param([string]$GameDir)
 $ErrorActionPreference = 'Stop'
 
-$Version = '1.0.3'
+$Version = '1.0.4'
 $Here = $PSScriptRoot
 $Files = @(
     'scripts\bhm.luau',

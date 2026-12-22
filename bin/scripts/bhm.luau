@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.3"
+local MOD_VERSION = "1.0.4"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -51,9 +51,13 @@ local CFG = {
 	key_ring_right = "E",          -- presses the right drill ring
 	key_stop = "X",                -- stops drilling (Backspace always works too)
 	key_drill = "F",               -- starts the drill at the door (the game's prompt works as well)
+	pad_ring_left = "LT",
+	pad_ring_right = "RT",
+	pad_stop = "B",
+	pad_drill = "Y",
 	mg_pad_follow = 3.0,           -- how fast a needle follows its controller trigger
 	drill_sound = true,            -- drill sounds (scripts\bhm_sounds\)
-	drill_sound_volume = 1.0,      -- drill sound volume
+	drill_sound_volume = 0.5,      -- drill sound volume, 0 to 1 (also in VISE's menu: Bank Heist Mod)
 	sound_switch_delay = 0.6,      -- seconds in / out of the pink zone before the drill sound changes
 	drill_shake = 0.004,           -- how much the drill vibrates while it runs, in metres (0 = off)
 	hold_wanted = true,            -- in a bank whose alarm you cut, no wanted stars at all (unless a witness calls)
@@ -1304,6 +1308,11 @@ local function pad_axis(a: string): number
 	local ok, v = pcall(vise.input.pad_axis, a)
 	return (ok and type(v) == "number") and v or 0
 end
+function SLOW.pad_val(b: string): number
+	if b == "LT" or b == "RT" or b == "L2" or b == "R2" then return math.clamp(pad_axis(b), 0, 1) end
+	return pad_down(b) and 1 or 0
+end
+SLOW.GLYPH = { LT = "btn_lt", RT = "btn_rt", LB = "btn_lb", RB = "btn_rb", A = "btn_a", B = "btn_b", X = "btn_x", Y = "btn_y" }
 local function btn(key: string, pad: string): string
 	return pad_on() and pad or key
 end
@@ -1381,7 +1390,7 @@ local function mg_tick(dt: number): string
 	local half = CFG.mg_zone / 2
 	local left = key_name(CFG.key_ring_left) or (CFG.mg_mouse and key_vk(0x02))
 	local right = key_name(CFG.key_ring_right) or (CFG.mg_mouse and key_vk(0x01))
-	local lt, rt = math.clamp(pad_axis("LT"), 0, 1), math.clamp(pad_axis("RT"), 0, 1)
+	local lt, rt = SLOW.pad_val(CFG.pad_ring_left), SLOW.pad_val(CFG.pad_ring_right)
 	local function follow(cur: number, target: number): number
 		local d = target - cur
 		local st = CFG.mg_pad_follow * dt
@@ -1421,7 +1430,7 @@ local function mg_tick(dt: number): string
 		end
 	end
 	return string.format("Drilling %d%%   %s/%s   %s: stop", math.floor(S.progress * 100),
-		btn(CFG.key_ring_left, "LT"), btn(CFG.key_ring_right, "RT"), btn(CFG.key_stop, "B"))
+		btn(CFG.key_ring_left, CFG.pad_ring_left), btn(CFG.key_ring_right, CFG.pad_ring_right), btn(CFG.key_stop, CFG.pad_stop))
 end
 
 local GAME_HUD_SET = "0xF8BC25F8571FC0C1"
@@ -1540,7 +1549,7 @@ if UI then
 			end
 			local use_pad = MG.pad
 			if use_pad == nil then use_pad = pad_on() end
-			if use_pad then
+			if use_pad and btn_name ~= "" then
 				local bw, bh = 34, 20
 				local wh = BTN_WH[btn_name]
 				if wh then
@@ -1760,14 +1769,17 @@ if UI then
 				shadowed(DG.pct_s, cx + bw / 2, by - cap - 10, DG.r)
 				Draw.rect(cx - bw / 2, by, bw, 5, DG.bar)
 				if p > 0 then Draw.rect(cx - bw / 2, by, bw * p, 5, jam and DG.jam or PINK) end
-				if not GAUGE.bound then
-					GAUGE.bound = true
-					pcall(UI.input.bind, "bhm_stop", { CFG.key_stop }, { "B" }, CFG.key_stop, "B")
+				if not GAUGE.bound or SLOW.rebind then
+					GAUGE.bound, SLOW.rebind = true, false
+					pcall(UI.input.bind, "bhm_stop", { CFG.key_stop }, { CFG.pad_stop }, CFG.key_stop, CFG.pad_stop)
 				end
 				pcall(UI.hints, DG.hints)
 			end
-			gauge(cx - 78, cy, MG.a, MG.za, MG.ina, "btn_lt", CFG.key_ring_left)
-			gauge(cx + 78, cy, MG.b, MG.zb, MG.inb, "btn_rt", CFG.key_ring_right)
+			local usep = MG.pad
+			if usep == nil then usep = pad_on() end
+			local gl, gr = SLOW.GLYPH[CFG.pad_ring_left], SLOW.GLYPH[CFG.pad_ring_right]
+			gauge(cx - 78, cy, MG.a, MG.za, MG.ina, gl or "", (usep and not gl) and CFG.pad_ring_left or CFG.key_ring_left)
+			gauge(cx + 78, cy, MG.b, MG.zb, MG.inb, gr or "", (usep and not gr) and CFG.pad_ring_right or CFG.key_ring_right)
 			local heat = math.clamp(MG.heat, 0, 1)
 			if GRING.drill then
 				GRING.t = GRING.t + (dt or 0)
@@ -2104,7 +2116,7 @@ local function load_state(): ()
 		for _, i in ipairs(st.footage_off or {}) do S.footage_off[i] = true end
 	end
 end
-local STORY = { done = false, t = 10.0, after = nil :: any, said = false }
+local STORY = { done = false, t = 10.0, after = nil :: any, before = nil :: any, clear = 0, said = false }
 function STORY.past(dt: number): boolean
 	if STORY.done then return true end
 	STORY.t += dt
@@ -2125,27 +2137,46 @@ function STORY.past(dt: number): boolean
 	if not STORY.after then
 		local ok, list = pcall(st.list_missions)
 		if not ok or type(list) ~= "table" then return give_up("no mission list") end
-		local after, n = {}, 0
+		local after, before, n = {}, {}, 0
 		for _, e in ipairs(list) do
-			if type(e) == "table" and type(e.node) == "number" and type(e.chapter) == "number"
-				and (e.chapter >= 5 or e.title == "Sunset" or e.title == "Starting From Zero") then
-				after[e.node] = true
-				n += 1
+			if type(e) == "table" and type(e.node) == "number" and type(e.chapter) == "number" then
+				if e.chapter >= 5 or e.title == "Sunset" or e.title == "Starting From Zero" then
+					after[e.node] = true
+					n += 1
+				else
+					before[e.node] = true
+				end
 			end
 		end
 		if n == 0 then return give_up("VCIA Takedown's later missions not found") end
-		STORY.after = after
+		STORY.after, STORY.before = after, before
 	end
 	local okc, count = pcall(st.flow_active_count)
 	if not okc or type(count) ~= "number" then return false end
+	local open_before = false
 	for i = 0, count - 1 do
 		local okn, h = pcall(st.flow_active_node, i)
 		if okn and STORY.after[h] then
 			STORY.done = true
 			log_(string.format("story: past VCIA Takedown (active node 0x%08X) - Yasmani gets in touch in %d s", h,
 				math.floor(CFG.yasmani_text_after)))
+			SLOW.save_settings()
 			return true
 		end
+		if okn and STORY.before[h] then open_before = true end
+	end
+	local okm, in_mission = pcall(st.is_mission_active)
+	if open_before or (okm and in_mission == true) then
+		STORY.clear = 0
+		return false
+	end
+	STORY.clear = (STORY.clear or 0) + 1
+	if STORY.clear >= 3 then
+		STORY.done = true
+		log_(string.format("story: no mission up to VCIA Takedown open (%d active nodes) - Yasmani gets in touch in %d s",
+			count, math.floor(CFG.yasmani_text_after)))
+		SLOW.save_settings()
+		return true
 	end
 	return false
 end
@@ -2187,11 +2218,191 @@ local function kit_text_tick(dt: number): ()
 	end
 end
 
+SLOW.vols = { 1.0, 0.75, 0.5, 0.25, 0.1, 0.0 }
+SLOW.menu_t = 0.0
+SLOW.SLOTS = {
+	{ id = "drill", name = "Start drilling" },
+	{ id = "ring_left", name = "Left ring" },
+	{ id = "ring_right", name = "Right ring" },
+	{ id = "stop", name = "Stop drilling" },
+}
+SLOW.DEF = {} :: { [string]: string }
+for _, sl in SLOW.SLOTS do
+	SLOW.DEF["key_" .. sl.id], SLOW.DEF["pad_" .. sl.id] = CFG["key_" .. sl.id], CFG["pad_" .. sl.id]
+end
+SLOW.KEYS = { "SPACE", "SHIFT", "CTRL", "LALT", "TAB", "CAPSLOCK", "MOUSE3", "MOUSE4", "MOUSE5",
+	"NUMPAD0", "NUMPAD1", "NUMPAD2", "NUMPAD3", "NUMPAD4", "NUMPAD5", "NUMPAD6", "NUMPAD7", "NUMPAD8", "NUMPAD9",
+	"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" } :: { string }
+for c = string.byte("A"), string.byte("Z") do
+	local ch = string.char(c)
+	if not string.find("WASD", ch, 1, true) then table.insert(SLOW.KEYS, 1, ch) end
+end
+for d = 0, 9 do table.insert(SLOW.KEYS, tostring(d)) end
+SLOW.PADS = { "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "LS", "RS", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT" }
+function SLOW.save_settings(): ()
+	local keys = {}
+	for _, sl in SLOW.SLOTS do
+		keys["key_" .. sl.id], keys["pad_" .. sl.id] = CFG["key_" .. sl.id], CFG["pad_" .. sl.id]
+	end
+	pcall(vise.storage.set, "settings", { story_done = STORY.done, drill_volume = CFG.drill_sound_volume, keys = keys })
+end
+function SLOW.vol_label(): string
+	local v = CFG.drill_sound_volume
+	return v <= 0 and "Drill sound: off" or string.format("Drill sound: %d%%", math.floor(v * 100 + 0.5))
+end
+function SLOW.key_label(sl: any): string
+	if SLOW.cap and SLOW.cap.slot == sl then return sl.name .. ": hold the new key or button..." end
+	return string.format("%s: %s  /  %s", sl.name, tostring(CFG["key_" .. sl.id]), tostring(CFG["pad_" .. sl.id]))
+end
+function SLOW.relabel(): ()
+	local page = SLOW.page
+	if not page then return end
+	for _, sl in SLOW.SLOTS do page:set_label("key_" .. sl.id, SLOW.key_label(sl)) end
+end
+do
+	local okd, saved = pcall(vise.storage.get, "settings")
+	if okd and type(saved) == "table" then
+		if saved.story_done == true then STORY.done = true end
+		if type(saved.drill_volume) == "number" then CFG.drill_sound_volume = math.clamp(saved.drill_volume, 0, 1) end
+		if type(saved.keys) == "table" then
+			for k, v in saved.keys do
+				if type(k) == "string" and type(v) == "string" and SLOW.DEF[k] ~= nil and v ~= "" then CFG[k] = v end
+			end
+		end
+	end
+	local okm, MB = pcall(require, "menu_bridge")
+	if okm and type(MB) == "table" and type((vise :: any).menu) == "table" then
+		local okb, err = pcall(function()
+			local bridge = MB.new()
+			local page = bridge:add_menu("bank_heist_mod", "Bank Heist Mod", "Bank Heist Mod " .. MOD_VERSION .. " settings")
+			SLOW.bridge, SLOW.page = bridge, page
+			page:add_toggle("story_done", "Skip the mission check (VCIA Takedown done)",
+				"On: Yasmani texts you without waiting for VCIA Takedown. For saves past it, or with the story finished.",
+				STORY.done, function(on: boolean)
+					STORY.done, STORY.t, STORY.clear = on, 10.0, 0
+					SLOW.save_settings()
+					log_("settings: mission check skipped = " .. tostring(on))
+				end)
+			page:add_action("give_kit", "Give me the vault kit now",
+				"Skips Yasmani: the drill and " .. CFG.kit_gift_charges .. " charges, right now.", function()
+					if KIT.drill then
+						notice("Bank Heist Mod", "You already have the vault kit (" .. KIT.charges .. " charges).")
+						return
+					end
+					YAS.at_counter = false
+					yas_give()
+					log_("settings: vault kit given from the menu")
+				end)
+			page:add_action("drill_volume", SLOW.vol_label(), "Select to change: 100, 75, 50, 25, 10 %, off.", function()
+				local nxt = SLOW.vols[1]
+				for i, v in ipairs(SLOW.vols) do
+					if CFG.drill_sound_volume > v + 0.001 then
+						nxt = v
+						break
+					end
+					if i == #SLOW.vols then nxt = SLOW.vols[1] end
+				end
+				CFG.drill_sound_volume = nxt
+				page:set_label("drill_volume", SLOW.vol_label())
+				SLOW.save_settings()
+			end)
+			for _, sl in SLOW.SLOTS do
+				page:add_action("key_" .. sl.id, SLOW.key_label(sl),
+					"Select, close the menu, then hold the new key or controller button for 1 second (10 s to do it).",
+					function()
+						SLOW.cap = { slot = sl, t = 12.0, hold = 0.0, cand = nil :: string?, pad = false }
+						SLOW.relabel()
+						notice("Bank Heist Mod", "Close the menu, then hold the new key or button for " .. sl.name .. " for 1 second.")
+					end)
+			end
+			page:add_action("key_reset", "Reset keys and buttons", "Back to the keys in the settings file.", function()
+				for k, v in SLOW.DEF do CFG[k] = v end
+				SLOW.cap, SLOW.rebind = nil, true
+				SLOW.relabel()
+				SLOW.save_settings()
+			end)
+			bridge:sync(true)
+		end)
+		if not okb then
+			SLOW.bridge, SLOW.page = nil, nil
+			log_("settings menu not available: " .. tostring(err))
+		end
+	end
+end
+function SLOW.capture_tick(dt: number): ()
+	local c = SLOW.cap
+	if not c then return end
+	c.t -= dt
+	if c.t <= 0 then
+		SLOW.cap = nil
+		SLOW.relabel()
+		notice("Bank Heist Mod", "No new key for " .. c.slot.name .. ": it stays " .. tostring(CFG["key_" .. c.slot.id]) .. " / "
+			.. tostring(CFG["pad_" .. c.slot.id]) .. ".")
+		return
+	end
+	local found, pad = nil :: string?, false
+	for _, k in SLOW.KEYS do
+		if key_name(k) then
+			found = k
+			break
+		end
+	end
+	if not found and pad_on() then
+		for _, b in SLOW.PADS do
+			if SLOW.pad_val(b) > 0.5 then
+				found, pad = b, true
+				break
+			end
+		end
+	end
+	if found and found == c.cand and pad == c.pad then
+		c.hold += dt
+	else
+		c.cand, c.pad, c.hold = found, pad, 0.0
+	end
+	if found and c.hold >= 1.0 then
+		CFG[(pad and "pad_" or "key_") .. c.slot.id] = found
+		SLOW.cap, SLOW.rebind = nil, true
+		SLOW.relabel()
+		SLOW.save_settings()
+		log_("settings: " .. c.slot.name .. " = " .. found)
+		notice("Bank Heist Mod", c.slot.name .. " is now " .. found .. ".")
+	end
+end
+function SLOW.menu_tick(dt: number): ()
+	local b = SLOW.bridge
+	if not b then return end
+	SLOW.capture_tick(dt)
+	SLOW.menu_t += dt
+	if SLOW.menu_t < 1.0 then return end
+	SLOW.menu_t = 0.0
+	pcall(function()
+		b:poll()
+		if SLOW.page then SLOW.page:set_toggle("story_done", STORY.done) end
+		b:sync()
+	end)
+end
+function SLOW.pad_log(): ()
+	local inp = vise.input :: any
+	local okc, c = pcall(inp.pad_connected)
+	local function q(f: any): string
+		if type(f) ~= "function" then return "?" end
+		local ok, v = pcall(f)
+		return ok and tostring(v) or "?"
+	end
+	SLOW.pad_seen = okc and c == true
+	log_(string.format("controller: connected=%s backend=%s type=%s name=%s", tostring(okc and c), q(inp.pad_backend),
+		q(inp.pad_type), q(inp.pad_name)))
+end
+pcall(SLOW.pad_log)
+
 vise.on_tick(function(dt: number)
 	LOGN = 0
 	WP.kit.want, WP.buy.want = false, false
 	if S.toast_t > 0 then S.toast_t = S.toast_t - (dt or 0) end
 	if (S.obj_t or 0) > 0 then S.obj_t -= (dt or 0) end
+	SLOW.menu_tick(dt or 0)
+	if not SLOW.pad_seen and SLOW.menu_t == 0.0 and pad_on() then pcall(SLOW.pad_log) end
 	if not vise.native.available() then return end
 	local ped = player()
 	if not ped then return end
@@ -2408,10 +2619,10 @@ vise.on_tick(function(dt: number)
 				local ptext = SLOW.ptext
 				local ppressed = drill_prompt(vi, v.door, ptext, dt or 0)
 				if not DRILL_P.id then
-					lines[#lines + 1] = (pad_on() and "Press Y" or ("Press " .. CFG.key_drill)) .. ": drill the vault"
+					lines[#lines + 1] = (pad_on() and ("Press " .. CFG.pad_drill) or ("Press " .. CFG.key_drill)) .. ": drill the vault"
 						.. (CFG.kit_required and string.format("  [%d charge%s]", KIT.charges, KIT.charges == 1 and "" or "s") or "")
 				end
-				if (ppressed or key_name(CFG.key_drill) or pad_down("Y")) then
+				if (ppressed or key_name(CFG.key_drill) or SLOW.pad_val(CFG.pad_drill) > 0.5) then
 					if v.auto_door then
 						v.door = { x = x, y = y, z = z, h = nat(N.GET_ENTITY_HEADING, ped) or 0.0 }
 						v.auto_door = nil
@@ -2498,7 +2709,7 @@ vise.on_tick(function(dt: number)
 		end
 		if not cur or dist(x, y, z, cur.door.x, cur.door.y, cur.door.z) > CFG.cancel_radius then
 			stop_drilling(ped, "Drilling stopped - you moved away.")
-		elseif key_name("BACK") or key_name(CFG.key_stop) or pad_just("B") then
+		elseif key_name("BACK") or key_name(CFG.key_stop) or pad_just(CFG.pad_stop) then
 			stop_drilling(ped, "Drilling stopped.")
 		elseif CFG.drill_minigame then
 			local mg_line = mg_tick(dt or 0)
