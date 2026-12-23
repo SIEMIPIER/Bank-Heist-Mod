@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.5 - unreleased
+
+Fixes from player reports on 1.0.4.
+
+- **Keys changed in `bhm.luau` work again.** 1.0.4 saved every key to `bhm.json` (also by itself, when the
+  story check ran), and the saved keys always won over the file. Now only keys you change in VISE's menu are
+  saved, and a key you change in the file wins over what the menu had for it.
+- **The interact key can be changed.** Yasmani's counter, cutting the alarm and holding the drill without the
+  minigame used a fixed **E** / **Y**, and E can open the game's character switch. New setting
+  `key_interact` / `pad_interact`, also in VISE's menu as **Interact**.
+- **Drilling without the minigame** (`drill_minigame = false`) shows its progress as the centred bar, like the
+  minigame. It was a line at the top right that the game's wanted icons (outfit, car, appearance) covered.
+- **PlayStation controllers:** the hints and the menu show Cross / Circle / Square / Triangle / L1 / R1 / L2 / R2,
+  and PlayStation names (`"L2"`, `"CROSS"` ...) work in the settings.
+
 ## 1.0.4 - 2026-12-22
 
 Fixes from player reports.

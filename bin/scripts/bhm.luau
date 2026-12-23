@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.4"
+local MOD_VERSION = "1.0.5"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -33,7 +33,7 @@ local CFG = {
 	teleport_fallback = false,     -- old behaviour: move Lucia into the vault instead of opening the door
 	door_system = true,            -- open the vault door through the game's door system (smooth, real swing)
 	drill_anim = true,             -- play the heist drilling animation on Lucia; falls back to the weld pose
-	drill_minigame = true,         -- the drill minigame; false = just hold E
+	drill_minigame = true,         -- the drill minigame; false = just hold the interact key (key_interact)
 	mg_seconds = 40.0,             -- drilling time with both needles in their zones the whole time
 	mg_zone = 0.34,                -- size of the pink zones (part of the gauge)
 	mg_drift = 0.05,               -- how fast the zones wander
@@ -51,10 +51,12 @@ local CFG = {
 	key_ring_right = "E",          -- presses the right drill ring
 	key_stop = "X",                -- stops drilling (Backspace always works too)
 	key_drill = "F",               -- starts the drill at the door (the game's prompt works as well)
+	key_interact = "E",            -- Yasmani's counter, cutting the alarm, holding the drill without the minigame
 	pad_ring_left = "LT",
 	pad_ring_right = "RT",
 	pad_stop = "B",
 	pad_drill = "Y",
+	pad_interact = "Y",
 	mg_pad_follow = 3.0,           -- how fast a needle follows its controller trigger
 	drill_sound = true,            -- drill sounds (scripts\bhm_sounds\)
 	drill_sound_volume = 0.5,      -- drill sound volume, 0 to 1 (also in VISE's menu: Bank Heist Mod)
@@ -86,7 +88,7 @@ local CFG = {
 	drill_roll = 270.0,            -- drill leaned left/right (degrees)
 	drill_yaw = 95.0,              -- drill turned from Lucia's heading (degrees)
 }
-for _, k in ipairs({ "key_ring_left", "key_ring_right", "key_stop", "key_drill" }) do
+for _, k in ipairs({ "key_ring_left", "key_ring_right", "key_stop", "key_drill", "key_interact" }) do
 	CFG[k] = string.upper(tostring(CFG[k] or ""))
 end
 
@@ -357,7 +359,7 @@ do
 	local ok, kit = pcall(require, "ui_kit")
 	if ok and type(kit) == "table" then
 		UI = kit
-		pcall(UI.input.bind, "extra", { "E" }, { "Y" }, "E", "Y")
+		pcall(UI.input.bind, "extra", { CFG.key_interact }, { CFG.pad_interact }, CFG.key_interact, CFG.pad_interact)
 	end
 end
 local OBJ: any = nil
@@ -851,7 +853,7 @@ local LAST_HIT = nil
 local DOOR_RAY_FLAGS: number? = nil
 
 local function find_door(ped, door)
-	local rad = door.h
+	local rad = type(door.h) == "number" and door.h or 0
 	local fx, fy = -math.sin(rad), math.cos(rad)
 	local sx, sy, sz = door.x, door.y, door.z + 0.5
 	local ex, ey, ez = sx + fx * CFG.door_ray_length, sy + fy * CFG.door_ray_length, sz
@@ -905,7 +907,7 @@ local function load_vault_interior(v): ()
 	if v.inside then
 		ix, iy, iz = v.inside.x, v.inside.y, v.inside.z
 	else
-		local rad = v.door.h
+		local rad = type(v.door.h) == "number" and v.door.h or 0
 		ix, iy, iz = v.door.x - math.sin(rad) * 3.0, v.door.y + math.cos(rad) * 3.0, v.door.z
 	end
 	local int = nat(N.INTERIOR_AT, ix, iy, iz)
@@ -1288,6 +1290,10 @@ local function key_name(name: string): boolean
 	local ok, down = pcall(vise.input.is_down, name)
 	return ok and down == true
 end
+function SLOW.key_just(name: string): boolean
+	local ok, j = pcall(vise.input.just_pressed, name)
+	return ok and j == true
+end
 
 local function pad_on(): boolean
 	local ok, c = pcall(vise.input.pad_connected)
@@ -1313,8 +1319,15 @@ function SLOW.pad_val(b: string): number
 	return pad_down(b) and 1 or 0
 end
 SLOW.GLYPH = { LT = "btn_lt", RT = "btn_rt", LB = "btn_lb", RB = "btn_rb", A = "btn_a", B = "btn_b", X = "btn_x", Y = "btn_y" }
+SLOW.PS = { A = "Cross", B = "Circle", X = "Square", Y = "Triangle", LB = "L1", RB = "R1", LT = "L2", RT = "R2",
+	LS = "L3", RS = "R3", BACK = "Create", START = "Options" }
+function SLOW.pad_label(b: string): string
+	local okt, t = pcall((vise.input :: any).pad_type)
+	if okt and (t == "dualsense" or t == "dualshock") and SLOW.PS[b] then return SLOW.PS[b] end
+	return b
+end
 local function btn(key: string, pad: string): string
-	return pad_on() and pad or key
+	return pad_on() and SLOW.pad_label(pad) or key
 end
 
 local SND = { id = nil :: number?, cur = "", ok = nil :: boolean?, want = "", hold = 0.0 }
@@ -1742,6 +1755,24 @@ if UI then
 			m[1], m[2], m[3], m[4] = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f, 1
 			return m
 		end
+		UI.hud(function(dt: number)
+			if (SLOW.hold_t or 0) <= 0 then return end
+			SLOW.hold_t -= (dt or 0)
+			if S.mode ~= "drilling" or CFG.drill_minigame then return end
+			if UI.busy and UI.busy() then return end
+			local cx, by, bw = Draw.width() / 2, 1080 * 0.64 - 104, 300
+			local p = math.clamp(S.progress, 0, 1)
+			local cap = 15
+			local size = Draw.cap_size and Draw.cap_size(cap, "condensed") or cap / 0.7
+			DG.l.size, DG.l.color, DG.r.size = size, WHITE, size
+			local pct = math.floor(p * 100)
+			if pct ~= DG.pct then DG.pct, DG.pct_s = pct, string.format("%d%%", pct) end
+			local title = SLOW.hold_paused and ("PAUSED - HOLD " .. string.upper(btn(CFG.key_interact, CFG.pad_interact))) or "DRILLING"
+			shadowed(title, cx - bw / 2, by - cap - 10, DG.l)
+			shadowed(DG.pct_s, cx + bw / 2, by - cap - 10, DG.r)
+			Draw.rect(cx - bw / 2, by, bw, 5, DG.bar)
+			if p > 0 then Draw.rect(cx - bw / 2, by, bw * p, 5, PINK) end
+		end)
 		UI.hud(function(dt: number)
 			local on = S.mode == "drilling" and CFG.drill_minigame and CFG.native_gauges
 			if not on then
@@ -2225,6 +2256,7 @@ SLOW.SLOTS = {
 	{ id = "ring_left", name = "Left ring" },
 	{ id = "ring_right", name = "Right ring" },
 	{ id = "stop", name = "Stop drilling" },
+	{ id = "interact", name = "Interact (Yasmani, alarm, hold-drill)" },
 }
 SLOW.DEF = {} :: { [string]: string }
 for _, sl in SLOW.SLOTS do
@@ -2239,10 +2271,28 @@ for c = string.byte("A"), string.byte("Z") do
 end
 for d = 0, 9 do table.insert(SLOW.KEYS, tostring(d)) end
 SLOW.PADS = { "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "LS", "RS", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT" }
+function SLOW.bind_extra(): ()
+	if SLOW.ex_k == CFG.key_interact and SLOW.ex_p == CFG.pad_interact then return end
+	SLOW.ex_k, SLOW.ex_p = CFG.key_interact, CFG.pad_interact
+	pcall(UI.input.bind, "extra", { CFG.key_interact }, { CFG.pad_interact }, CFG.key_interact, CFG.pad_interact)
+end
+function SLOW.load_keys(keys: any): ()
+	local OLD = { key_ring_left = "Q", key_ring_right = "E", key_stop = "X", key_drill = "F",
+		pad_ring_left = "LT", pad_ring_right = "RT", pad_stop = "B", pad_drill = "Y" }
+	for k, e in keys do
+		if type(k) == "string" and SLOW.DEF[k] ~= nil then
+			if type(e) == "table" and type(e.v) == "string" and e.v ~= "" and e.file == SLOW.DEF[k] then
+				CFG[k] = e.v
+			elseif type(e) == "string" and e ~= "" and e ~= OLD[k] and SLOW.DEF[k] == OLD[k] then
+				CFG[k] = e
+			end
+		end
+	end
+end
 function SLOW.save_settings(): ()
 	local keys = {}
-	for _, sl in SLOW.SLOTS do
-		keys["key_" .. sl.id], keys["pad_" .. sl.id] = CFG["key_" .. sl.id], CFG["pad_" .. sl.id]
+	for k, def in SLOW.DEF do
+		if CFG[k] ~= def then keys[k] = { v = CFG[k], file = def } end
 	end
 	pcall(vise.storage.set, "settings", { story_done = STORY.done, drill_volume = CFG.drill_sound_volume, keys = keys })
 end
@@ -2252,7 +2302,7 @@ function SLOW.vol_label(): string
 end
 function SLOW.key_label(sl: any): string
 	if SLOW.cap and SLOW.cap.slot == sl then return sl.name .. ": hold the new key or button..." end
-	return string.format("%s: %s  /  %s", sl.name, tostring(CFG["key_" .. sl.id]), tostring(CFG["pad_" .. sl.id]))
+	return string.format("%s: %s  /  %s", sl.name, tostring(CFG["key_" .. sl.id]), SLOW.pad_label(tostring(CFG["pad_" .. sl.id])))
 end
 function SLOW.relabel(): ()
 	local page = SLOW.page
@@ -2264,11 +2314,9 @@ do
 	if okd and type(saved) == "table" then
 		if saved.story_done == true then STORY.done = true end
 		if type(saved.drill_volume) == "number" then CFG.drill_sound_volume = math.clamp(saved.drill_volume, 0, 1) end
-		if type(saved.keys) == "table" then
-			for k, v in saved.keys do
-				if type(k) == "string" and type(v) == "string" and SLOW.DEF[k] ~= nil and v ~= "" then CFG[k] = v end
-			end
-		end
+		if type(saved.keys) == "table" then SLOW.load_keys(saved.keys) end
+		SLOW.bind_extra()
+		SLOW.rebind = true
 	end
 	local okm, MB = pcall(require, "menu_bridge")
 	if okm and type(MB) == "table" and type((vise :: any).menu) == "table" then
@@ -2373,6 +2421,7 @@ function SLOW.menu_tick(dt: number): ()
 	local b = SLOW.bridge
 	if not b then return end
 	SLOW.capture_tick(dt)
+	SLOW.bind_extra()
 	SLOW.menu_t += dt
 	if SLOW.menu_t < 1.0 then return end
 	SLOW.menu_t = 0.0
@@ -2489,8 +2538,8 @@ vise.on_tick(function(dt: number)
 			end
 		elseif near_shop then
 				if not KIT.drill then
-					shop_line = "Press " .. btn("E", "Y") .. ": take Yasmani's vault kit (drill + " .. CFG.kit_gift_charges .. " charges)"
-					if (vise.input.just_pressed("E") == true or pad_just("Y")) then
+					shop_line = "Press " .. btn(CFG.key_interact, CFG.pad_interact) .. ": take Yasmani's vault kit (drill + " .. CFG.kit_gift_charges .. " charges)"
+					if (SLOW.key_just(CFG.key_interact) or pad_just(CFG.pad_interact)) then
 						KIT.drill = true
 						KIT.charges = KIT.charges + CFG.kit_gift_charges
 						KIT.texted = true
@@ -2498,9 +2547,9 @@ vise.on_tick(function(dt: number)
 						notice("Yasmani", "Here. The drill stays yours. Charges run out - come back for more.")
 					end
 				else
-					shop_line = string.format("Press " .. btn("E", "Y") .. ": buy %d drill charges for $%d  (you have %d)",
+					shop_line = string.format("Press " .. btn(CFG.key_interact, CFG.pad_interact) .. ": buy %d drill charges for $%d  (you have %d)",
 						CFG.charges_per_pack, CFG.charge_price, KIT.charges)
-					if (vise.input.just_pressed("E") == true or pad_just("Y")) then
+					if (SLOW.key_just(CFG.key_interact) or pad_just(CFG.pad_interact)) then
 						local bal = nat(N.ADD_CASH, WALLET, 0)
 						if type(bal) ~= "number" or bal < 0 then
 							toast("Could not read your cash.")
@@ -2588,10 +2637,10 @@ vise.on_tick(function(dt: number)
 		if pressed then
 			HACK.on, HACK.t, HACK.done = true, 0.0, 0.0
 		elseif not WP.pc.id then
-			if (vise.input.is_down("E") == true or pad_down("Y")) then
+			if (key_name(CFG.key_interact) or pad_down(CFG.pad_interact)) then
 				HACK.on, HACK.t, HACK.done = true, 0.0, 0.0
 			else
-				lines[#lines + 1] = "Hold " .. btn("E", "Y") .. ": cut the alarm"
+				lines[#lines + 1] = "Hold " .. btn(CFG.key_interact, CFG.pad_interact) .. ": cut the alarm"
 			end
 		end
 	elseif HACK.on then
@@ -2619,7 +2668,7 @@ vise.on_tick(function(dt: number)
 				local ptext = SLOW.ptext
 				local ppressed = drill_prompt(vi, v.door, ptext, dt or 0)
 				if not DRILL_P.id then
-					lines[#lines + 1] = (pad_on() and ("Press " .. CFG.pad_drill) or ("Press " .. CFG.key_drill)) .. ": drill the vault"
+					lines[#lines + 1] = ("Press " .. btn(CFG.key_drill, CFG.pad_drill)) .. ": drill the vault"
 						.. (CFG.kit_required and string.format("  [%d charge%s]", KIT.charges, KIT.charges == 1 and "" or "s") or "")
 				end
 				if (ppressed or key_name(CFG.key_drill) or SLOW.pad_val(CFG.pad_drill) > 0.5) then
@@ -2739,12 +2788,12 @@ vise.on_tick(function(dt: number)
 			end
 			shake_drill(MG.jam <= 0)
 			if S.progress >= 1.0 then open_vault(ped, S.vault) end
-		elseif (vise.input.is_down("E") == true or pad_down("Y")) then
+		elseif (key_name(CFG.key_interact) or pad_down(CFG.pad_interact)) then
 			S.progress = math.min(1.0, S.progress + (dt or 0) / CFG.drill_seconds)
-			lines[#lines + 1] = string.format("Drilling... %d%%", math.floor(S.progress * 100))
+			SLOW.hold_paused, SLOW.hold_t = false, 0.3
 			if S.progress >= 1.0 then open_vault(ped, S.vault) end
 		else
-			lines[#lines + 1] = string.format("Paused %d%% - hold E", math.floor(S.progress * 100))
+			SLOW.hold_paused, SLOW.hold_t = true, 0.3
 		end
 	end
 

@@ -1,6 +1,6 @@
 ![Bank Heist Mod - rob the 8 vaults of Leonida as Lucia](images/banner.png)
 
-# Bank Heist Mod 1.0.4
+# Bank Heist Mod 1.0.5
 
 Rob the 8 bank vaults of Leonida yourself, as Lucia. Get a vault kit from Yasmani, cut the bank's alarm,
 wipe the cloud CCTV, drill the vault door in a minigame modelled on the story's heist drill, take the cash
@@ -39,7 +39,7 @@ All 8 banks and Yasmani's store are built in: there is nothing to set up or map.
    sits: your game folder (the one with `bin\vise_core.dll`) or that `bin` folder; on VODKA the folder with
    `vodka.exe`.
 4. Start the game as usual. `vise.log` next to the runner (usually `bin\vise.log`) should show
-   `Bank Heist Mod v1.0.4 loaded` and `bhm-alarm-guard: vault alarm hook active`.
+   `Bank Heist Mod v1.0.5 loaded` and `bhm-alarm-guard: vault alarm hook active`.
 
 Manual install: copy the CONTENTS of the zip's `bin` folder into the folder where VISE sits (usually the game's
 `bin` folder; VODKA: the folder with `vodka.exe`). It only adds `scripts\bhm.luau`, `scripts\bhm_sounds\`,
@@ -85,25 +85,29 @@ Updating: run the new Install.bat. Your progress is kept; the old files go to `b
   saves past it or with the story finished; the mod also finds this by itself after about 30 seconds of free roam.
 - **Give me the vault kit now:** skips Yasmani; you get the drill and 2 charges at once.
 - **Drill sound:** select it to step through 100, 75, 50, 25, 10 % and off (default 50 %).
-- **Start drilling / Left ring / Right ring / Stop drilling:** your keyboard key and controller button for each.
+- **Start drilling / Left ring / Right ring / Stop drilling / Interact:** your keyboard key and controller button
+  for each. Interact is Yasmani's counter, cutting the alarm and holding the drill when the minigame is off.
   Select one, close the menu, then hold the new key or controller button for 1 second (you have 10 seconds).
   W, A, S, D and the keys that work the menu can't be used. **Reset keys and buttons** goes back to the defaults.
 
 All of it is kept between sessions.
 
-**Controller:** by default Y starts the drill, LT / RT press the drill rings (by how far you press them) and
-B stops; Y also uses the security PC and Yasmani's prompts (that one can't be changed). The mod reads the controller through VISE; the hints switch to controller buttons when VISE sees one.
-If the controller does nothing, look for the line `controller: connected=...` in `vise.log` (next to the
-runner's exe) and add it to your report.
+**Controller:** by default Y starts the drill, LT / RT press the drill rings (by how far you press them),
+B stops and Y is the interact button (security PC, Yasmani). All of them can be changed. The mod reads the
+controller through VISE; the hints switch to controller buttons when VISE sees one, with PlayStation names on a
+PlayStation pad. VISE reads a PS5 / PS4 pad through the runner's SDL3 (or as a standard XInput pad through Steam Input or
+DS4Windows). If the controller does nothing, look for the line `controller: connected=...` in `vise.log` (next
+to the runner's exe) and add it to your report.
 
 **Everything else** is in the file: open `scripts\bhm.luau` in a text editor (in the folder where VISE sits: usually `bin`, on VODKA the folder
 with `vodka.exe`); the settings are in the `CFG = {` block at the top
 (drill time, charge prices, minigame difficulty, sound volume ...). Save and reload scripts / restart the game.
 
-- **Drill keys (keyboard):** `key_ring_left = "Q"`, `key_ring_right = "E"`, `key_stop = "X"` and
-  `key_drill = "F"`. Put any key there: a letter, or a name like `"SPACE"`, `"SHIFT"` or `"NUMPAD4"`. The
-  on-screen hints show your keys. Controller: `pad_drill`, `pad_ring_left`, `pad_ring_right`, `pad_stop`.
-  What you set in VISE's menu wins over the file.
+- **Keys (keyboard):** `key_ring_left = "Q"`, `key_ring_right = "E"`, `key_stop = "X"`, `key_drill = "F"` and
+  `key_interact = "E"`. Put any key there: a letter, or a name like `"SPACE"`, `"SHIFT"` or `"NUMPAD4"`. The
+  on-screen hints show your keys. Controller: `pad_drill`, `pad_ring_left`, `pad_ring_right`, `pad_stop`,
+  `pad_interact`. A key you change in the file wins over what VISE's menu had for it.
+- `drill_minigame = false`: no minigame, hold the interact key to drill.
 - `kit_after_story = false`: Yasmani gets in touch about 20 seconds after you load in, without waiting for
   VCIA Takedown.
 - `kit_required = false`: no Yasmani at all; you can drill from the start, with unlimited uses.
