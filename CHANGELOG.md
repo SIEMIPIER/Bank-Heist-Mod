@@ -1,6 +1,21 @@
 # Changelog
 
-## 1.0.5 - unreleased
+## 1.0.6
+
+Fixes from player reports on 1.0.5.
+
+- **Yasmani's kit after VCIA Takedown, for finished saves too.** The story check counted every chapter 1-4 entry
+  (contact, character and task jobs) as "before VCIA Takedown", so one of them left open kept the kit away.
+  Now only the main story counts. If it still waits, `vise.log` names the mission after 5 minutes; VISE's menu
+  can skip the check.
+- **A clean getaway is clean now, and you can save after it.** With the alarm cut and the recordings wiped,
+  the game still kept the robbery on file: when you left the bank the crimes came back as a wanted level with
+  your full description (outfit, face, car), or a police call-out with your description stayed open, and saving
+  was greyed out. Now, if nobody is calling the police, the mod clears the witnesses, the crimes, pending police
+  reports and the call-out before the police are let back in, and checks again for 30 seconds after the getaway.
+- **No drill prompt at a vault that is already open** (for example after an armoured van job).
+
+## 1.0.5
 
 Fixes from player reports on 1.0.4.
 

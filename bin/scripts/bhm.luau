@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.5"
+local MOD_VERSION = "1.0.6"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -2174,8 +2174,8 @@ function STORY.past(dt: number): boolean
 				if e.chapter >= 5 or e.title == "Sunset" or e.title == "Starting From Zero" then
 					after[e.node] = true
 					n += 1
-				else
-					before[e.node] = true
+				elseif e.category == "Story" then
+					before[e.node] = e.title or true
 				end
 			end
 		end
@@ -2194,11 +2194,20 @@ function STORY.past(dt: number): boolean
 			SLOW.save_settings()
 			return true
 		end
-		if okn and STORY.before[h] then open_before = true end
+		if okn and STORY.before[h] then
+			open_before = true
+			STORY.blocker = h
+		end
 	end
 	local okm, in_mission = pcall(st.is_mission_active)
 	if open_before or (okm and in_mission == true) then
 		STORY.clear = 0
+		STORY.waits = (STORY.waits or 0) + 1
+		if STORY.waits == 30 and open_before then
+			local t = STORY.before[STORY.blocker]
+			log_(string.format("story: still before VCIA Takedown - open main mission 0x%08X (%s). Already past it? "
+				.. "VISE menu > Bank Heist Mod > skip the mission check", STORY.blocker or 0, type(t) == "string" and t or "no title"))
+		end
 		return false
 	end
 	STORY.clear = (STORY.clear or 0) + 1
@@ -2212,6 +2221,79 @@ function STORY.past(dt: number): boolean
 	return false
 end
 
+SLOW.dopen = {}
+function SLOW.door_open(ped, vi: number, v, dt: number): boolean
+	local c = SLOW.dopen[vi]
+	if not c then c = { t = 0.0, open = false }; SLOW.dopen[vi] = c end
+	c.t -= dt
+	if c.t > 0 then return c.open end
+	c.t = 1.0
+	DOOR_RAY_FLAGS = -1
+	local ent = find_door(ped, v.door)
+	DOOR_RAY_FLAGS = nil
+	local id = ent and nat(N.DOOR_FROM_ENTITY, ent)
+	if type(id) ~= "string" or id == "0x0000000000000000" or id == "0" then c.open = false return false end
+	local r = nat(N.DOOR_GET_RATIO, id)
+	local open = type(r) == "number" and math.abs(r) > 0.2
+	if open ~= c.open then log_(string.format("vault %d door: open ratio %.2f (%s)", vi, r, open and "already open" or "closed")) end
+	c.open = open
+	return open
+end
+SLOW.N_INCIDENT = { "0xC6083B9EAAA46238", "h,i32,b->i32" }
+SLOW.N_INCIDENT_OK = { "0x2BEDDB95C60D4E45", "i32,b->b" }
+SLOW.N_DELETE_INCIDENT = { "0x9551F511A302F0F2", "i32->" }
+SLOW.N_CANCEL_REPORTS = { "0x898F4E904B06F050", "->" }
+SLOW.N_END_RESPONSE = { "0x9016459C981FF906", "h->" }
+SLOW.N_CRIME_AREA = { "0xDF2317713B018019", "h,i32->b" }
+SLOW.N_DISCARD_CRIMES = { "0x26C0FED09E467C98", "h->" }
+SLOW.N_CLEAR_RECORD = { "0xDE5E897C76041647", "h,b->" }
+function SLOW.absolve_tick(ped): ()
+	local w = nat(N.GET_WANTED, ped)
+	if type(w) == "number" and w > 0 then return end
+	if nat(N.WITNESSES, ped) == true then return end
+	SLOW.absolve_wait = false
+	SLOW.clean_crimes(ped, "nobody after you")
+	SLOW.clean_left = 15
+end
+function SLOW.clean_again(ped, dt: number): ()
+	SLOW.clean_t = (SLOW.clean_t or 0) + dt
+	if SLOW.clean_t < 2.0 then return end
+	SLOW.clean_t = 0.0
+	SLOW.clean_left -= 1
+	local w = nat(N.GET_WANTED, ped)
+	if type(w) == "number" and w > 0 then SLOW.clean_left = 0 return end
+	SLOW.LOGQ = true
+	SLOW.clean_crimes(ped, "late check")
+	SLOW.LOGQ = nil
+end
+function SLOW.clean_crimes(ped, why: string): ()
+	nat(N.ABSOLVE, ped, 0, false)
+	local function areas(): string
+		local t = {}
+		for ft = 0, 3 do t[#t + 1] = tostring(nat(SLOW.N_CRIME_AREA, ped, ft)) end
+		return table.concat(t, "/")
+	end
+	local before = areas()
+	nat(SLOW.N_DISCARD_CRIMES, ped)
+	nat(SLOW.N_CLEAR_RECORD, ped, true)
+	nat(SLOW.N_CANCEL_REPORTS)
+	nat(SLOW.N_END_RESPONSE, ped)
+	local gone = {}
+	for kind = 0, 3 do
+		for _, inactive in { false, true } do
+			local id = nat(SLOW.N_INCIDENT, ped, kind, inactive)
+			if type(id) == "number" and id > 0 and nat(SLOW.N_INCIDENT_OK, id, inactive) == true then
+				nat(SLOW.N_DELETE_INCIDENT, id)
+				gone[#gone + 1] = string.format("%d", id)
+			end
+		end
+	end
+	if #gone > 0 then log_("getaway: police call-out(s) removed: " .. table.concat(gone, ", ")) end
+	if not SLOW.LOGQ or #gone > 0 then
+		log_("getaway: witnesses and crimes cleared (" .. why .. "); in a crime area " .. before .. " -> " .. areas())
+	end
+end
+
 local FREED_ON_LOAD = false
 local shop_line: string? = nil
 
@@ -2222,6 +2304,7 @@ local function quiet_here(x: number, y: number, z: number): boolean
 	if GUARD.on or GUARD.hold or #OPENED > 0 or ACQ.t > 0 or ACQ.m.t > 0 or S.toast_t > 0 or (S.obj_t or 0) > 0 then return false end
 	if next(S.robbed) ~= nil or next(S.alarm_off) ~= nil or next(S.footage_off) ~= nil then return false end
 	if YAS.list ~= nil or YAS.pick or COUNTER.ent ~= nil or HAND.ent ~= nil then return false end
+	if SLOW.absolve_wait or (SLOW.clean_left or 0) > 0 then return false end
 	if nearest_vault(x, y, z, FAR.r) then return false end
 	if SHOP and dist(x, y, z, SHOP.x, SHOP.y, SHOP.z) <= FAR.r then return false end
 	if PICK_SPOT and dist(x, y, z, PICK_SPOT.x, PICK_SPOT.y, PICK_SPOT.z) <= FAR.r then return false end
@@ -2652,6 +2735,8 @@ vise.on_tick(function(dt: number)
 		if v and vd <= (v.auto_door and 2.2 or CFG.door_radius) then
 			if S.robbed[vi] then
 				lines[#lines + 1] = "Vault is open."
+			elseif SLOW.door_open(ped, vi, v, dt or 0) then
+				lines[#lines + 1] = "The vault is already open."
 			elseif is_jason(ped) and not CFG.jason_can_drill then
 				lines[#lines + 1] = "Only Lucia can drill."
 			elseif CFG.kit_required and not KIT.drill then
@@ -2908,13 +2993,16 @@ vise.on_tick(function(dt: number)
 		if done and rv and dist(x, y, z, rv.door.x, rv.door.y, rv.door.z) > CFG.leave_radius then
 			S.robbed[i] = nil
 			if S.footage_off[i] then
-				nat(N.ABSOLVE, ped, 0, false)
+				SLOW.absolve_wait = true
 				ACQ.tell("Clean getaway", "The cameras have nothing on you", false, "Clean getaway - the cameras have nothing on you.")
 			else
 				ACQ.tell("Getaway", "But the cameras recorded you", true, "Getaway - but the cameras recorded you.")
 			end
 		end
 	end
+
+	if SLOW.absolve_wait and slow then SLOW.absolve_tick(ped) end
+	if (SLOW.clean_left or 0) > 0 then SLOW.clean_again(ped, dt or 0) end
 
 	SCAN_ACC = SCAN_ACC + (dt or 0)
 	if SCAN_ACC >= 0.5 then
@@ -2923,6 +3011,10 @@ vise.on_tick(function(dt: number)
 
 	if GUARD.hold and not hold_now then
 		GUARD.hold = false
+		if next(S.footage_off) ~= nil and nat(N.WITNESSES, ped) ~= true then
+			SLOW.clean_crimes(ped, "leaving the bank")
+			SLOW.clean_left = 15
+		end
 		nat(N.SET_MAX_WANTED, GUARD.max)
 		log_(string.format("bank: wanted cap back to %d", GUARD.max))
 	end
