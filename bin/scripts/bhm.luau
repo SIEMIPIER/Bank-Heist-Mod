@@ -79,7 +79,9 @@ local CFG = {
 	mg_fall = 0.28,                -- needle speed down while it is not
 	mg_heat_up = 0.15,             -- heat per second for each needle outside its zone
 	mg_heat_down = 0.20,           -- cooling per second while both needles are inside
-	mg_jam_seconds = 3.0,          -- full heat jams the drill this long and costs 10 % progress
+	mg_jam_seconds = 3.0,          -- full heat jams the drill this long
+	mg_jam_penalty = 0.10,         -- progress lost when the drill jams (part of 1)
+	mg_easy_mode = false,          -- easier drilling: faster, wider zones, less heat (also in VISE's menu)
 	status_badges = true,          -- bank status as round badges at the top right (they go away when done); false = the old rows
 	badge_dx = 0,                  -- move the badge row left (+) / right (-) in screen units
 	badge_dy = 0,                  -- move the badge row down (+) / up (-) in screen units
@@ -97,6 +99,7 @@ local CFG = {
 	pad_interact = "Y",
 	mg_pad_follow = 3.0,           -- how fast a needle follows its controller trigger
 	drill_sound = true,            -- drill sounds (scripts\bhm_sounds\)
+	drill_sound_realistic = false, -- true uses field-recorded drill sounds; false uses the classic synthesized ones
 	drill_sound_volume = 0.5,      -- drill sound volume, 0 to 1 (also in VISE's menu: Bank Heist Mod)
 	sound_switch_delay = 0.6,      -- seconds in / out of the pink zone before the drill sound changes
 	drill_shake = 0.004,           -- how much the drill vibrates while it runs, in metres (0 = off)
@@ -146,6 +149,10 @@ local CFG = {
 }
 for _, k in ipairs({ "key_ring_left", "key_ring_right", "key_stop", "key_drill", "key_interact" }) do
 	CFG[k] = string.upper(tostring(CFG[k] or ""))
+end
+
+local function drill_sound_file(name: string): string
+	return "bhm_sounds/" .. (CFG.drill_sound_realistic and "real_" or "") .. name .. ".wav"
 end
 
 local N = {
@@ -728,7 +735,7 @@ local function yas_give(): ()
 		local ped = nat(N.PLAYER_PED_ID)
 		local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
 		if type(px) == "number" and type(vise.audio) == "table" and type(vise.audio.play_at) == "function" then
-			vise.audio.play_at("bhm_sounds/drill_start.wav", px, py, pz, { near = 2, far = 20, volume = 0.8 })
+			vise.audio.play_at(drill_sound_file("drill_start"), px, py, pz, { near = 2, far = 20, volume = CFG.drill_sound_volume })
 		end
 	end)
 	if UI then
@@ -1480,7 +1487,7 @@ local function snd_once(name: string): ()
 	if not snd_ok() then return end
 	local x, y, z = snd_at()
 	if not x then return end
-	pcall(vise.audio.play_at, "bhm_sounds/" .. name .. ".wav", x, y, z, { near = 3, far = 35, volume = CFG.drill_sound_volume })
+	pcall(vise.audio.play_at, drill_sound_file(name), x, y, z, { near = 3, far = 35, volume = CFG.drill_sound_volume })
 end
 local function snd_loop(name: string): ()
 	if not snd_ok() then return end
@@ -1494,12 +1501,12 @@ local function snd_loop(name: string): ()
 	if SND.cur ~= name then snd_stop() end
 	local x, y, z = snd_at()
 	if not x then return end
-	local okp, id = pcall(vise.audio.play_at, "bhm_sounds/" .. name .. ".wav", x, y, z,
+	local okp, id = pcall(vise.audio.play_at, drill_sound_file(name), x, y, z,
 		{ near = 3, far = 35, volume = CFG.drill_sound_volume })
 	if okp and id then
 		SND.id, SND.cur = id, name
 	else
-		if SND.ok ~= false then log_("drill sound: could not play bhm_sounds/" .. name .. ".wav (copied the folder?)") end
+		if SND.ok ~= false then log_("drill sound: could not play " .. drill_sound_file(name) .. " (copied the folder?)") end
 		SND.ok = false
 	end
 end
@@ -1530,7 +1537,18 @@ local function mg_reset(): ()
 end
 
 local function mg_tick(dt: number): string
-	local half = CFG.mg_zone / 2
+	local easy = CFG.mg_easy_mode == true
+	local zone = CFG.mg_zone * (easy and 1.3 or 1.0)
+	local half = math.min(0.45, zone / 2)
+	local rise = CFG.mg_rise * (easy and 1.15 or 1.0)
+	local fall = CFG.mg_fall * (easy and 0.86 or 1.0)
+	local drift = CFG.mg_drift * (easy and 0.64 or 1.0)
+	local heat_up = CFG.mg_heat_up * (easy and 0.67 or 1.0)
+	local heat_down = CFG.mg_heat_down * (easy and 1.5 or 1.0)
+	local jam_seconds = CFG.mg_jam_seconds * (easy and 0.6 or 1.0)
+	local jam_penalty = CFG.mg_jam_penalty * (easy and 0.5 or 1.0)
+	local seconds = CFG.mg_seconds * (easy and 0.6 or 1.0)
+	local turn_chance = easy and 0.08 or 0.15
 	local left = key_name(CFG.key_ring_left) or (CFG.mg_mouse and key_vk(0x02))
 	local right = key_name(CFG.key_ring_right) or (CFG.mg_mouse and key_vk(0x01))
 	local lt, rt = SLOW.pad_val(CFG.pad_ring_left), SLOW.pad_val(CFG.pad_ring_right)
@@ -1541,15 +1559,15 @@ local function mg_tick(dt: number): string
 		return cur + (d > 0 and st or -st)
 	end
 	if lt > 0.02 and not left then MG.a = follow(MG.a, lt)
-	else MG.a = math.clamp(MG.a + (left and CFG.mg_rise or -CFG.mg_fall) * dt, 0, 1) end
+	else MG.a = math.clamp(MG.a + (left and rise or -fall) * dt, 0, 1) end
 	if rt > 0.02 and not right then MG.b = follow(MG.b, rt)
-	else MG.b = math.clamp(MG.b + (right and CFG.mg_rise or -CFG.mg_fall) * dt, 0, 1) end
+	else MG.b = math.clamp(MG.b + (right and rise or -fall) * dt, 0, 1) end
 	MG.pressing = left or right or lt > 0.02 or rt > 0.02
 	if left or right then MG.pad = false elseif lt > 0.02 or rt > 0.02 then MG.pad = true end
-	MG.za = MG.za + MG.da * CFG.mg_drift * dt
-	MG.zb = MG.zb + MG.db * CFG.mg_drift * 1.3 * dt
-	if MG.za < half or MG.za > 1 - half or rnd() < 0.15 * dt then MG.da = -MG.da end
-	if MG.zb < half or MG.zb > 1 - half or rnd() < 0.15 * dt then MG.db = -MG.db end
+	MG.za = MG.za + MG.da * drift * dt
+	MG.zb = MG.zb + MG.db * drift * 1.3 * dt
+	if MG.za < half or MG.za > 1 - half or rnd() < turn_chance * dt then MG.da = -MG.da end
+	if MG.zb < half or MG.zb > 1 - half or rnd() < turn_chance * dt then MG.db = -MG.db end
 	MG.za = math.clamp(MG.za, half, 1 - half)
 	MG.zb = math.clamp(MG.zb, half, 1 - half)
 	MG.ina = math.abs(MG.a - MG.za) <= half
@@ -1559,16 +1577,16 @@ local function mg_tick(dt: number): string
 		return "The drill jammed - wait for it to cool down."
 	end
 	if MG.ina and MG.inb then
-		S.progress = math.min(1.0, S.progress + dt / CFG.mg_seconds)
-		MG.heat = math.max(0, MG.heat - CFG.mg_heat_down * dt)
+		S.progress = math.min(1.0, S.progress + dt / seconds)
+		MG.heat = math.max(0, MG.heat - heat_down * dt)
 	else
 		local out = (MG.ina and 0 or 1) + (MG.inb and 0 or 1)
-		MG.heat = MG.heat + CFG.mg_heat_up * out * dt
+		MG.heat = MG.heat + heat_up * out * dt
 		if MG.heat >= 1 then
 			MG.heat = 0
-			MG.jam = CFG.mg_jam_seconds
+			MG.jam = jam_seconds
 			MG.jammed_now = true
-			S.progress = math.max(0, S.progress - 0.10)
+			S.progress = math.max(0, S.progress - jam_penalty)
 			if not (UI and CFG.native_gauges) then toast("The drill jammed!") else log_("the drill jammed") end
 		end
 	end
@@ -2260,7 +2278,7 @@ COUNTER.pickup = function(ped): boolean
 		local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
 		if type(px) == "number" and type(vise.audio) == "table" then
 			SLOW.ear()
-			pcall(vise.audio.play_at, "bhm_sounds/drill_start.wav", px, py, pz + 1.0, { near = 2, far = 20, volume = 0.8 })
+			pcall(vise.audio.play_at, drill_sound_file("drill_start"), px, py, pz + 1.0, { near = 2, far = 20, volume = CFG.drill_sound_volume })
 		end
 	end
 	for _, st in ipairs({ { D_HD2, "base" }, { D_HD2, "flip_to_back", 0.3, rev }, { D_HD2, "flipped_base" }, { D_HD2, "flip_to_front" } }) do
@@ -3316,7 +3334,7 @@ local function kit_text_tick(dt: number): ()
 	end
 end
 
-SLOW.vols = { 1.0, 0.75, 0.5, 0.25, 0.1, 0.0 }
+SLOW.vols = { 1.0, 0.75, 0.5, 0.35, 0.25, 0.1, 0.0 }
 SLOW.menu_t = 0.0
 SLOW.SLOTS = {
 	{ id = "drill", name = "Start drilling" },
@@ -3357,17 +3375,19 @@ function SLOW.load_keys(keys: any): ()
 	end
 end
 SLOW.DEF_MUSIC = CFG.vault_music
-SLOW.DEF_ALL = { drill_sound_volume = CFG.drill_sound_volume, minigame_alarm = CFG.minigame_alarm, minigame_cctv = CFG.minigame_cctv,
+SLOW.DEF_ALL = { drill_sound_volume = CFG.drill_sound_volume, drill_sound_realistic = CFG.drill_sound_realistic,
+	mg_easy_mode = CFG.mg_easy_mode, minigame_alarm = CFG.minigame_alarm, minigame_cctv = CFG.minigame_cctv,
 	jason_can_drill = CFG.jason_can_drill, big_heist = CFG.big_heist, big_bag = CFG.big_bag, vault_music = CFG.vault_music } :: any
 function SLOW.reset_all(): ()
 	for k, v in SLOW.DEF do CFG[k] = v end
 	for k, v in SLOW.DEF_ALL do CFG[k] = v end
 	STORY.done, STORY.t, STORY.clear = false, 10.0, 0
 	SLOW.cap, SLOW.rebind, TR.force = nil, true, nil
+	snd_stop()
 	if not CFG.vault_music then SLOW.song_stop() end
 	SLOW.lang_set()
 	SLOW.save_settings()
-	for id, k in { story_done = "", mg_alarm = "minigame_alarm", mg_cctv = "minigame_cctv", jason = "jason_can_drill", big_heist = "big_heist", big_bag = "big_bag", music = "vault_music" } do
+	for id, k in { story_done = "", mg_easy = "mg_easy_mode", real_drill_sound = "drill_sound_realistic", mg_alarm = "minigame_alarm", mg_cctv = "minigame_cctv", jason = "jason_can_drill", big_heist = "big_heist", big_bag = "big_bag", music = "vault_music" } do
 		SLOW.menu_show(id, k ~= "" and CFG[k] == true)
 	end
 	log_("settings: all back to default")
@@ -3381,7 +3401,8 @@ function SLOW.save_settings(): ()
 		if CFG[k] ~= def then keys[k] = { v = CFG[k], file = def } end
 	end
 	pcall(vise.storage.set, "settings", { story_done = STORY.done, drill_volume = CFG.drill_sound_volume, keys = keys,
-		language = TR.force, mg_alarm = CFG.minigame_alarm, mg_cctv = CFG.minigame_cctv, big_bag = CFG.big_bag, jason = CFG.jason_can_drill,
+		language = TR.force, mg_easy = CFG.mg_easy_mode, real_drill_sound = CFG.drill_sound_realistic,
+		mg_alarm = CFG.minigame_alarm, mg_cctv = CFG.minigame_cctv, big_bag = CFG.big_bag, jason = CFG.jason_can_drill,
 		big_heist = CFG.big_heist, music = CFG.vault_music ~= SLOW.DEF_MUSIC and { v = CFG.vault_music, file = SLOW.DEF_MUSIC } or nil })
 end
 function SLOW.vol_label(): string
@@ -3399,6 +3420,7 @@ function SLOW.relabel(): ()
 	page:set_label("drill_volume", SLOW.vol_label())
 	page:set_label("language", SLOW.lang_label())
 	for _, m in { { "story_done", "Skip the mission check (VCIA Takedown done)" }, { "give_kit", "Give me the vault kit now" },
+		{ "mg_easy", "Easier vault drilling" }, { "real_drill_sound", "Realistic drill sounds" },
 		{ "mg_alarm", "Minigame: vault alarm" }, { "mg_cctv", "Minigame: camera recordings" }, { "jason", "Jason can drill too" }, { "big_heist", "Sinfrontera bank heist" }, { "big_bag", "Bigger bag at the Sinfrontera bank" }, { "music", "Music in the big vault" }, { "key_reset", "Reset keys and buttons" }, { "reset_all", "Reset all settings" }, { "guide", "How this mod works" } } do
 		page:set_label(m[1], TR.t(m[2]))
 	end
@@ -3410,7 +3432,9 @@ end
 SLOW.MENU_HELP = {
 	story_done = "On: Yasmani texts you without waiting for VCIA Takedown. For saves past it, or with the story finished.",
 	give_kit = "Skips Yasmani: the drill and %d charges, right now.",
-	drill_volume = "Select to change: 100, 75, 50, 25, 10 %, off.",
+	drill_volume = "Select to change: 100, 75, 50, 35, 25, 10 %, off.",
+	mg_easy = "On: drilling is faster and more forgiving: wider target zones, slower drift, less heat and shorter jams. Off: the classic balance.",
+	real_drill_sound = "On: field-recorded drill sounds. Off: the classic synthesized drill sounds.",
 	mg_alarm = "On: at the security PC you have to find a code. Three failed rounds set off the alarm and lock the PC. Off: the hack runs by itself.",
 	jason = "On: Jason can drill vaults too. The drill animations were made for Lucia, so it can look off. Off: only Lucia drills.",
 	big_heist = "The big heist with keycards, guards and the vault in the basement. Off: none of it, and Yasmani sells no breaching charge. Restart the game after changing it.",
@@ -3477,6 +3501,8 @@ do
 	if okd and type(saved) == "table" then
 		if saved.story_done == true then STORY.done = true end
 		if type(saved.drill_volume) == "number" then CFG.drill_sound_volume = math.clamp(saved.drill_volume, 0, 1) end
+		if type(saved.mg_easy) == "boolean" then CFG.mg_easy_mode = saved.mg_easy end
+		if type(saved.real_drill_sound) == "boolean" then CFG.drill_sound_realistic = saved.real_drill_sound end
 		if type(saved.keys) == "table" then SLOW.load_keys(saved.keys) end
 		if type(saved.language) == "string" and TR.names[saved.language] then TR.force = saved.language TR.lang = saved.language end
 		if type(saved.mg_alarm) == "boolean" then CFG.minigame_alarm = saved.mg_alarm end
@@ -3514,7 +3540,7 @@ do
 					yas_give()
 					log_("settings: vault kit given from the menu")
 				end)
-			page:add_action("drill_volume", SLOW.vol_label(), "Select to change: 100, 75, 50, 25, 10 %, off.", function()
+			page:add_action("drill_volume", SLOW.vol_label(), "Select to change: 100, 75, 50, 35, 25, 10 %, off.", function()
 				local nxt = SLOW.vols[1]
 				for i, v in ipairs(SLOW.vols) do
 					if CFG.drill_sound_volume > v + 0.001 then
@@ -3526,6 +3552,17 @@ do
 				CFG.drill_sound_volume = nxt
 				page:set_label("drill_volume", SLOW.vol_label())
 				SLOW.save_settings()
+			end)
+			page:add_toggle("mg_easy", "Easier vault drilling", SLOW.MENU_HELP.mg_easy, CFG.mg_easy_mode, function(on: boolean)
+				CFG.mg_easy_mode = on
+				SLOW.save_settings()
+				log_("settings: easier drilling = " .. tostring(on))
+			end)
+			page:add_toggle("real_drill_sound", "Realistic drill sounds", SLOW.MENU_HELP.real_drill_sound, CFG.drill_sound_realistic, function(on: boolean)
+				CFG.drill_sound_realistic = on
+				snd_stop()
+				SLOW.save_settings()
+				log_("settings: realistic drill sounds = " .. tostring(on))
 			end)
 			for _, g in { { "mg_alarm", "alarm", "Minigame: vault alarm" }, { "mg_cctv", "cctv", "Minigame: camera recordings" } } do
 				page:add_toggle(g[1], g[3], SLOW.MENU_HELP[g[1]], CFG["minigame_" .. g[2]], function(on: boolean)
@@ -3665,6 +3702,8 @@ function SLOW.menu_tick(dt: number): ()
 	SLOW.menu_t = 0.0
 	pcall(function()
 		SLOW.menu_show("story_done", STORY.done)
+		SLOW.menu_show("mg_easy", CFG.mg_easy_mode)
+		SLOW.menu_show("real_drill_sound", CFG.drill_sound_realistic)
 		SLOW.menu_show("mg_alarm", CFG.minigame_alarm)
 		SLOW.menu_show("mg_cctv", CFG.minigame_cctv)
 		SLOW.menu_show("music", CFG.vault_music)

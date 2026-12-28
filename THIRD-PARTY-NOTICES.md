@@ -97,9 +97,17 @@ is ours; the files were put together with the prop builder of VISE (MIT).
 bigger bag follows IncreasedStashBagSize (https://github.com/Peron4TheWin/IncreasedStashBagSize) and its VISE port. Both:
 MIT License, Copyright (c) 2026 Peron4TheWin. The license text is the same MIT text as above.
 
+## Drill sound recordings (CC0)
+
+`bhm_sounds\real_drill_run.wav`, `real_drill_strain.wav` and `real_drill_start.wav` are edited and downsampled
+from "Pneumatic Drill Through Metal" by ldezem (https://sfxfree.com/sound/fs-386248-pneumatic-drill-through-metal).
+`bhm_sounds\real_drill_jam.wav` is edited and downsampled from "Cordless Power Drill Motors" by misjoc
+(https://sfxfree.com/sound/fs-401968-cordless-power-drill-motors). Both recordings are CC0 1.0 (public domain);
+the credit is included as a courtesy, not because the license requires it.
+
 ## Everything else
 
-The sounds (`bhm_sounds\*.wav`: the drill) were synthesized for this mod. No game files, game audio, models or
-text are included. The mod uses the game's own animations, props and messages at runtime only.
+The classic sounds (`bhm_sounds\drill_*.wav`: the drill) were synthesized for this mod. No game files, game audio,
+models or text are included. The mod uses the game's own animations, props and messages at runtime only.
 
 GTA VI and its content belong to their owners. This is an unofficial fan mod.

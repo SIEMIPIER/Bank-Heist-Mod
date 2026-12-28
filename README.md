@@ -119,7 +119,9 @@ for 3 game days (a clock on the map shows it), then the money is back.
 - **Skip the mission check (VCIA Takedown done):** Yasmani texts you without waiting for VCIA Takedown. For
   saves past it or with the story finished; the mod also finds this by itself after about 30 seconds of free roam.
 - **Give me the vault kit now:** skips Yasmani; you get the drill and 2 charges at once.
-- **Drill sound:** select it to step through 100, 75, 50, 25, 10 % and off (default 50 %).
+- **Drill sound:** select it to step through 100, 75, 50, 35, 25, 10 % and off (default 50 %).
+- **Easier vault drilling** (off by default): faster drilling with wider target zones, slower drift, less heat and shorter jams.
+- **Realistic drill sounds** (off by default): field-recorded drill audio instead of the classic synthesized sounds.
 - **Minigame: vault alarm** (off by default): at the security PC you find a four-part code instead of waiting for the
   hack. Three lost rounds set off the alarm and lock the PC until you have left the bank.
 - **Minigame: camera recordings** (off by default): you wipe the recordings at the server rack with a mirror puzzle.
@@ -158,6 +160,10 @@ with `vodka.exe`); the settings are in the `CFG = {` block at the top
   on-screen hints show your keys. Controller: `pad_drill`, `pad_ring_left`, `pad_ring_right`, `pad_stop`,
   `pad_interact`. A key you change in the file wins over what VISE's menu had for it.
 - `drill_minigame = false`: no minigame, hold the interact key to drill.
+- `mg_easy_mode = true`: the same easier drilling balance as the menu switch. The classic values in `mg_seconds`,
+  `mg_zone`, `mg_drift`, `mg_rise`, `mg_fall`, `mg_heat_up`, `mg_heat_down`, `mg_jam_seconds` and `mg_jam_penalty`
+  stay configurable and the easier mode scales them.
+- `drill_sound_realistic = true`: the same realistic drill sounds as the menu switch.
 - `kit_after_story = false`: Yasmani gets in touch about 20 seconds after you load in, without waiting for
   VCIA Takedown.
 - `kit_required = false`: no Yasmani at all; you can drill from the start, with unlimited uses.

@@ -2,7 +2,7 @@
 # Double-click Install.bat, or:  powershell -ExecutionPolicy Bypass -File Install.ps1 -GameDir "<your game folder>"
 # Without -GameDir it looks for VODKA's / AmericasLauncher's runner first, then asks.
 #
-# It copies 13 files (listed in bhm-install.txt afterwards). It never touches the game's own files,
+# It copies 17 files (listed in bhm-install.txt afterwards). It never touches the game's own files,
 # VISE's files, other mods, or your progress (bin\scripts\.data\bhm.json). Old Bank Heist Mod files
 # are backed up to bin\bhm-backup-<date>\ first.
 #
@@ -27,6 +27,10 @@ $Files = @(
     'scripts\bhm_sounds\drill_strain.wav',
     'scripts\bhm_sounds\drill_jam.wav',
     'scripts\bhm_sounds\drill_start.wav',
+    'scripts\bhm_sounds\real_drill_run.wav',
+    'scripts\bhm_sounds\real_drill_strain.wav',
+    'scripts\bhm_sounds\real_drill_jam.wav',
+    'scripts\bhm_sounds\real_drill_start.wav',
     'scripts\bhm_images\ring_fill.png',
     'scripts\bhm_images\ring_zone.png',
     'scripts\bhm_images\drill.png',
