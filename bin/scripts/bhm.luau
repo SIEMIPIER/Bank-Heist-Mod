@@ -6,8 +6,8 @@
 local RELEASE = true
 local MOD_VERSION = "1.1.0"
 
-local TR: any = { lang = "en", game = "en", force = nil, fold = false, t0 = 0.0, col = { de = 1, fr = 2, es = 3 },
-	names = { en = "English", de = "Deutsch", fr = "Français", es = "Español" }, order = { "en", "de", "fr", "es" } }
+local TR: any = { lang = "en", game = "en", force = nil, fold = false, t0 = 0.0, col = { de = 1, fr = 2, es = 3, zh = 4 },
+	names = { en = "English", de = "Deutsch", fr = "Français", es = "Español", zh = "简体中文" }, order = { "en", "de", "fr", "es", "zh" } }
 require("bhm_words")({ TR = TR })
 TR.plain = { ["Ä"] = "AE", ["Ö"] = "OE", ["Ü"] = "UE", ["ä"] = "ae", ["ö"] = "oe", ["ü"] = "ue", ["ß"] = "ss", ["É"] = "E", ["È"] = "E", ["Ê"] = "E",
 	["À"] = "A", ["Â"] = "A", ["Ç"] = "C", ["Î"] = "I", ["Ô"] = "O", ["Û"] = "U", ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["à"] = "a", ["â"] = "a", ["ç"] = "c",
@@ -36,7 +36,8 @@ function TR.read(): string
 	if v >= 0 and v < 32 then return ({ [1] = "fr", [2] = "de", [4] = "es", [11] = "es" })[v] or "en" end
 	v = v % 4294967296
 	for code, l in { ["de"] = "de", ["de-de"] = "de", ["german"] = "de", ["fr"] = "fr", ["fr-fr"] = "fr", ["french"] = "fr",
-		["es"] = "es", ["es-es"] = "es", ["es-mx"] = "es", ["mx"] = "es", ["spanish"] = "es", ["mexican"] = "es" } do
+		["es"] = "es", ["es-es"] = "es", ["es-mx"] = "es", ["mx"] = "es", ["spanish"] = "es", ["mexican"] = "es",
+		["zh"] = "zh", ["zh-cn"] = "zh", ["zh-hans"] = "zh", ["zh-hant"] = "zh", ["chinese"] = "zh", ["cn"] = "zh" } do
 		if v == vise.joaat(code) % 4294967296 then return l end
 	end
 	return "en"
@@ -1909,7 +1910,7 @@ if UI then
 			DG.l.size, DG.l.color, DG.r.size = size, WHITE, size
 			local pct = math.floor(p * 100)
 			if pct ~= DG.pct then DG.pct, DG.pct_s = pct, string.format("%d%%", pct) end
-			local title = SLOW.hold_paused and TR.f("PAUSED - HOLD %s", string.upper(btn(CFG.key_interact, CFG.pad_interact))) or "DRILLING"
+			local title = SLOW.hold_paused and TR.f("PAUSED - HOLD %s", string.upper(btn(CFG.key_interact, CFG.pad_interact))) or TR.t("DRILLING")
 			shadowed(title, cx - bw / 2, by - cap - 10, DG.l)
 			shadowed(DG.pct_s, cx + bw / 2, by - cap - 10, DG.r)
 			Draw.rect(cx - bw / 2, by, bw, 5, DG.bar)
@@ -1938,7 +1939,7 @@ if UI then
 				DG.l.size, DG.l.color, DG.r.size = size, jam and PINK or WHITE, size
 				local pct = math.floor(p * 100)
 				if pct ~= DG.pct then DG.pct, DG.pct_s = pct, string.format("%d%%", pct) end
-				shadowed(jam and "DRILL JAMMED" or "DRILLING", cx - bw / 2, by - cap - 10, DG.l)
+				shadowed(jam and TR.t("DRILL JAMMED") or TR.t("DRILLING"), cx - bw / 2, by - cap - 10, DG.l)
 				shadowed(DG.pct_s, cx + bw / 2, by - cap - 10, DG.r)
 				Draw.rect(cx - bw / 2, by, bw, 5, DG.bar)
 				if p > 0 then Draw.rect(cx - bw / 2, by, bw * p, 5, jam and DG.jam or PINK) end
@@ -3892,7 +3893,7 @@ function SLOW.guide_draw(Draw: any): ()
 	local INK, DIM, LINE = { 240, 244, 248, 1 }, { 150, 164, 180, 1 }, { 90, 200, 210, 1 }
 	Draw.rect(x0, y0, W, H, { 9, 14, 22, 0.94 })
 	Draw.rect(x0, y0, W, 4, LINE)
-	Draw.text("BANK HEIST MOD", x0 + 44, y0 + 34, { size = 12 / 0.7, face = "condensed", capline = true, color = DIM })
+	Draw.text(TR.lang == "zh" and "银行劫案模组" or "BANK HEIST MOD", x0 + 44, y0 + 34, { size = 12 / 0.7, face = "condensed", capline = true, color = DIM })
 	Draw.text(TR.t(P[1]), x0 + 44, y0 + 62, { size = 26 / 0.7, face = "heavy", capline = true, color = INK })
 	for i = 1, #G.pages do Draw.rect(x0 + W - 44 - (#G.pages - i + 1) * 40 + 8, y0 + 38, 32, 6, i <= G.page and LINE or { 62, 68, 80, 1 }) end
 	local y = y0 + 128
