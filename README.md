@@ -56,7 +56,7 @@ All banks and Yasmani's store are built in: there is nothing to set up or map.
    `Bank Heist Mod v1.1.5 loaded` and `bhm-alarm-guard: vault alarm hook active`.
 
 Manual install: copy the CONTENTS of the zip's `bin` folder into the folder where VISE sits (usually the game's
-`bin` folder; VODKA: the folder with `vodka.exe`). It only adds `scripts\bhm.luau`, two files `scripts\lib\bhm_*.luau`, `scripts\bhm_sounds\`,
+`bin` folder; VODKA: the folder with `vodka.exe`). It only adds `scripts\bhm.luau`, three files `scripts\lib\bhm_*.luau`, `scripts\bhm_sounds\`,
 `scripts\bhm_images\`, `plugins\bhm-alarm-guard.asi` and `plugins\bhm-heist.asi`. For music put your song there as
 `scripts\bhm_sounds\vault_song.wav` (16-bit PCM, up to 32 MB) or `vault_song.opus` and turn it on in VISE's menu.
 
@@ -77,8 +77,9 @@ How this mod works**.
 
 ![Lucia picks up the vault kit at Yasmani's counter](images/pickup.gif)
 
-2. **Inside the bank** two red badges at the top right show what is still open: the bell (alarm armed) and the
-   camera (cloud CCTV recording). The drill badge shows your charges.
+2. **Inside the bank** two red badges show what is still open: the bell (alarm armed) and the camera (cloud CCTV
+   recording). The drill badge shows your charges. They sit at the top right; with `badge_row = "game"` (see
+   Settings) they go into the game's own icon row under the wanted stars, next to the game's icons.
 3. **Cut the alarm.** At the bank's security PC press the game's prompt **Disable the vault alarm** and stay at
    the desk while the hack runs. With the alarm cut, nobody in the bank can raise it, and the vault stays
    silent. The bell goes away.
@@ -187,6 +188,9 @@ with `vodka.exe`); the settings are in the `CFG = {` block at the top
 - `pc_typing = false`: Lucia does not type at the security PC.
 - **Badge position:** `badge_dx` moves the badge row left (+) or right (-), `badge_dy` down (+) or up (-),
   in screen units (the screen is 1080 high).
+- `badge_row = "game"` (new, off by default while it is being tested): the badges go into the game's own icon row
+  under the wanted stars, drawn by the HUD itself. Needs `bhm-heist.asi`; restart the game after changing it.
+  Without the plugin, or if its checks fail, the badges stay at the top right.
 
 ## Uninstall
 
@@ -195,8 +199,15 @@ Double-click **Uninstall.bat**. It removes the mod's files (key cards and the co
 ## Known issues
 
 - The badges sit under the game's weapon display; when the game shows other icons there, move them with
-  `badge_dx` / `badge_dy` (see Settings).
+  `badge_dx` / `badge_dy` (see Settings), or try `badge_row = "game"`.
 - **Cut the alarm before you shoot.** A siren that is already running keeps going after the cut.
+- With `badge_row = "game"` a badge borrows a place of the icon row the game is not using (partner, vehicle,
+  appearance, outfit or weapon heat) and gives it back as soon as the game needs it. The game hides those heat icons
+  while you have no heat (no stars); until it shows them, and when all places are taken, the badges are drawn by the
+  script on the same line, left of the game's icons. Drawn by the HUD, the drill badge has no grey disc: its count shows the
+  charges. While a
+  place is borrowed, the pause map's copy of the row shows the badge too. Reloading the plugin while badges are in
+  the row (VISE hot reload) can leave a borrowed place lit until the game is restarted.
 - Inside a bank whose alarm you cut, the game's wanted level is held at 0 unless a witness calls the police
   (setting `hold_wanted`). If the alarm goes off **after** you cut it, please open an issue with
   `bin\bhm_alarm_guard.log`.
