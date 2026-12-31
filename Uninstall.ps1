@@ -10,6 +10,7 @@ $Files = @(
     'scripts\bhm.luau',
     'scripts\lib\bhm_words.luau',
     'scripts\lib\bhm_heist.luau',
+    'scripts\lib\bhm_badge_art.luau',
     'scripts\bhm_sounds\drill_run.wav',
     'scripts\bhm_sounds\drill_strain.wav',
     'scripts\bhm_sounds\drill_jam.wav',

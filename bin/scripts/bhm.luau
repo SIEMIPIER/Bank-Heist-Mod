@@ -86,6 +86,7 @@ local CFG = {
 	status_badges = true,          -- bank status as round badges at the top right (they go away when done); false = the old rows
 	badge_dx = 0,                  -- move the badge row left (+) / right (-) in screen units
 	badge_dy = 0,                  -- move the badge row down (+) / up (-) in screen units
+	badge_row = "old",             -- "game": the badges go into the game's own icon row under the wanted stars (needs bhm-heist.asi 0.8.0; restart the game after changing it); "old": drawn as in 1.1.0
 	native_gauges = true,          -- drill gauges in the game's own HUD style (game glow + buttons); false = the old dials
 	mg_mouse = false,              -- also use the mouse buttons (off: the left button would fire a weapon in hand)
 	key_ring_left = "Q",           -- presses the left drill ring
@@ -568,7 +569,7 @@ do
 end
 local OBJ: any = nil
 local PANEL: any = nil
-local STATUS = { lines = {} :: { any }, badges = nil :: any, badge_h = 0, preview = false }
+local STATUS = { lines = {} :: { any }, badges = nil :: any, badge_h = 0, preview = false, stars = false }
 if UI then
 	pcall(function()
 		local Draw, Look = UI.draw, UI.look
@@ -617,6 +618,7 @@ if UI then
 		local F1, F2, F3, F4 = { 0, 0, 0, 1 }, { 0, 0, 0, 1 }, { 0, 0, 0, 1 }, { 0, 0, 0, 1 }
 		local BUV = { 0, 0, 0, 0 }
 		local CHIP = { size = 9 / 0.7, face = "heavy", align = "center", capline = true, color = F4 }
+		local CHIP_ROW = { size = 8 / 0.7, face = "heavy", align = "center", capline = true, color = F4 }
 		local function fade(o: { number }, c: { number }, a: number): { number }
 			o[1], o[2], o[3], o[4] = c[1], c[2], c[3], (c[4] or 1) * a
 			return o
@@ -633,7 +635,207 @@ if UI then
 			elseif B.tries == 1 then log_("badges picture not loaded: " .. tostring(ok and why or key)) end
 			return B.pic
 		end
+		-- badge_row = "game": bhm-heist.asi puts the badges into the game's own icon row under the wanted stars. That row shows
+		-- one whole picture per icon, so each badge becomes a 64x64 picture of its own (bhm_badge_art.luau, made from badges.png;
+		-- the drill's count is drawn into its picture). Badges the plugin did not place are drawn here as before.
+		local ROW = { ok = false, heard = false, inn = { alarm = false, cctv = false, drill = false }, said = "", wait = 0.0,
+			cur = {} :: { [string]: string? }, parts = {} :: { string }, art = nil :: any, pics = {} :: { [string]: string },
+			drill = "", flip = 0, broken = false, override = false, ov_wait = 0.0, told = false, placed = "", waited = 0.0 }
+		local ROW_ORDER = { "alarm", "cctv", "drill" }
+		local LETTER = { alarm = "A", cctv = "C", drill = "D" }
+		local INK = { 22, 20, 26 }
+		local DIGITS = { -- on a 6 x 10 grid, the same as tools/badge-art/make_badge_art.py
+			["0"] = { { 1, 1.6, 1, 8.4, 2.4, 9.6, 3.6, 9.6, 5, 8.4, 5, 1.6, 3.6, 0.4, 2.4, 0.4, 1, 1.6 } },
+			["1"] = { { 1.6, 2, 3.4, 0.4, 3.4, 9.6 } },
+			["2"] = { { 1, 2, 2.2, 0.4, 3.8, 0.4, 5, 1.8, 5, 3.4, 1, 9.6, 5.2, 9.6 } },
+			["3"] = { { 1, 1.2, 2.2, 0.4, 3.8, 0.4, 5, 1.6, 5, 3.6, 3.8, 4.8, 2.4, 4.8 }, { 3.8, 4.8, 5, 6, 5, 8.4, 3.8, 9.6, 2.2, 9.6, 1, 8.8 } },
+			["4"] = { { 4, 9.6, 4, 0.4, 0.8, 6.8, 5.4, 6.8 } },
+			["5"] = { { 5, 0.4, 1.2, 0.4, 1, 4.4, 3.8, 4.2, 5, 5.4, 5, 8.4, 3.8, 9.6, 2.2, 9.6, 1, 8.8 } },
+			["6"] = { { 4.6, 0.8, 3.4, 0.4, 2.2, 0.6, 1, 2.2, 1, 8.4, 2.2, 9.6, 3.8, 9.6, 5, 8.4, 5, 6, 3.8, 4.8, 2.2, 4.8, 1, 6 } },
+			["7"] = { { 0.8, 0.4, 5.2, 0.4, 2.4, 9.6 } },
+			["8"] = { { 3, 4.8, 1.4, 3.8, 1.2, 1.6, 2.2, 0.4, 3.8, 0.4, 4.8, 1.6, 4.6, 3.8, 3, 4.8, 1, 6, 1, 8.4, 2.2, 9.6, 3.8, 9.6, 5, 8.4, 5, 6, 3, 4.8 } },
+			["9"] = { { 5, 4, 3.8, 5.2, 2.2, 5.2, 1, 4, 1, 1.6, 2.2, 0.4, 3.8, 0.4, 5, 1.6, 5, 7.8, 3.8, 9.4, 2.6, 9.6, 1.4, 9.2 } },
+			["-"] = { { 1.4, 5, 4.6, 5 } },
+		}
+		local function over(px: buffer, i: number, r: number, g: number, b: number, a: number)
+			if a <= 0 then return end
+			if a > 1 then a = 1 end
+			local da = buffer.readu8(px, i + 3) / 255
+			local keep = da * (1 - a)
+			local oa = a + keep
+			buffer.writeu8(px, i, math.floor((r * a + buffer.readu8(px, i) * keep) / oa + 0.5))
+			buffer.writeu8(px, i + 1, math.floor((g * a + buffer.readu8(px, i + 1) * keep) / oa + 0.5))
+			buffer.writeu8(px, i + 2, math.floor((b * a + buffer.readu8(px, i + 2) * keep) / oa + 0.5))
+			buffer.writeu8(px, i + 3, math.floor(oa * 255 + 0.5))
+		end
+		local ROW_SAID: { [string]: boolean } = {}
+		local function row_note(id: string, msg: string) -- why the badges are where they are, once per reason
+			if ROW_SAID[id] then return end
+			ROW_SAID[id] = true
+			pcall(vise.log, "[bhm] badges: " .. msg)
+		end
+		-- the strokes of one digit at one place of the chip, worked out once: alpha per pixel of the chip's square
+		local DIGIT_CACHE: { [string]: { number } } = {}
+		local function digit_alpha(ch: string, k: number, n: number, S: number, top0: number): { number }
+			local id = ch .. k .. n
+			local cached = DIGIT_CACHE[id]
+			if cached then return cached end
+			local out = {}
+			local cx, cy, scale, width = S - 15.5, S - 15.5, 1.5, 1.35
+			local left, top = cx - (n * 6 * scale) / 2, cy - 5 * scale
+			local lines = DIGITS[ch] or {}
+			for y = top0, S - 1 do
+				for x = top0, S - 1 do
+					local best = 99
+					for _, l in lines do
+						for s = 1, #l - 3, 2 do
+							local ax, ay = left + ((k - 1) * 6 + l[s]) * scale, top + l[s + 1] * scale
+							local dx, dy = ((k - 1) * 6 + l[s + 2]) * scale + left - ax, top + l[s + 3] * scale - ay
+							local qx, qy = x + 0.5 - ax, y + 0.5 - ay
+							local t = math.clamp((qx * dx + qy * dy) / (dx * dx + dy * dy), 0, 1)
+							local ex, ey = qx - t * dx, qy - t * dy
+							best = math.min(best, math.sqrt(ex * ex + ey * ey))
+						end
+					end
+					out[#out + 1] = math.clamp(width + 0.5 - best, 0, 1)
+				end
+			end
+			DIGIT_CACHE[id] = out
+			return out
+		end
+		-- the picture's key, or nil and whether that is final (false: VISE's picture override is not ready yet, ask again later)
+		local function row_picture(name: string, glyph: string, chip: string?): (string?, boolean)
+			local g = (vise :: any).gameui
+			if not (g and g.picture_rgba) then return nil, true end
+			if not ROW.override then -- the game finds our pictures by their keys only through VISE's picture override
+				if ROW.ov_wait > 0 then return nil, false end
+				ROW.ov_wait = 10.0
+				local ok, s = pcall(g.status)
+				ROW.override = ok and type(s) == "string" and string.find(s, "override=ready", 1, true) ~= nil
+				if not ROW.override then
+					row_note("override", "VISE's picture override is not ready, drawn by the script for now (" .. tostring(s) .. ")")
+					return nil, false
+				end
+			end
+			if ROW.art == nil then
+				local ok, art = pcall(require, "bhm_badge_art")
+				ROW.art = (ok and type(art) == "table") and art or false
+			end
+			local art = ROW.art
+			if not art or type(art[glyph]) ~= "string" then return nil, true end
+			local S, G, mask = art.size, art.glyph, art[glyph]
+			local px = buffer.create(S * S * 4)
+			local o = (S - G) // 2
+			for y = 0, G - 1 do
+				for x = 0, G - 1 do
+					local c = string.byte(mask, y * G + x + 1)
+					local v = c <= 57 and c - 48 or c - 87
+					if v > 0 then over(px, ((y + o) * S + x + o) * 4, 255, 255, 255, v / 15) end
+				end
+			end
+			if chip then
+				local cx, cy, rad = S - 15.5, S - 15.5, 15
+				local top0 = math.max(0, math.floor(cy - rad - 1))
+				for y = top0, S - 1 do
+					for x = top0, S - 1 do
+						local d = math.sqrt((x + 0.5 - cx) ^ 2 + (y + 0.5 - cy) ^ 2)
+						over(px, (y * S + x) * 4, INK[1], INK[2], INK[3], math.clamp(rad + 0.5 - d, 0, 1))
+						over(px, (y * S + x) * 4, 255, 255, 255, math.clamp(rad - 2.5 + 0.5 - d, 0, 1))
+					end
+				end
+				for k = 1, #chip do
+					local alpha, i = digit_alpha(string.sub(chip, k, k), k, #chip, S, top0), 0
+					for y = top0, S - 1 do
+						for x = top0, S - 1 do
+							i += 1
+							over(px, (y * S + x) * 4, INK[1], INK[2], INK[3], alpha[i])
+						end
+					end
+				end
+			end
+			local ok, key = pcall(g.picture_rgba, name, S, S, px)
+			if ok and type(key) == "string" then return key, true end
+			row_note("picture", "picture for the game's icon row not made (" .. tostring(ok and "refused" or key) .. "), drawn by the script")
+			return nil, true
+		end
+		local DRILL_NAMES = { "bhm_row_drill_a", "bhm_row_drill_b", "bhm_row_drill_c" }
+		local function row_key(k: string, charges: number?): string?
+			local key, final = ROW.pics[k], true
+			if k == "drill" then
+				local text = (type(charges) == "number" and charges >= 0) and tostring(math.min(math.floor(charges), 99)) or "-"
+				if text ~= ROW.drill then
+					-- a new name each time (three in turn), so the game asks for the new picture even when the count
+					-- changes again before the last one was shown
+					local name = DRILL_NAMES[ROW.flip % 3 + 1]
+					key, final = row_picture(name, "drill", text)
+					if key then ROW.flip, ROW.drill = ROW.flip + 1, text end
+					ROW.pics.drill = key :: any
+				end
+			elseif not key then
+				key, final = row_picture("bhm_row_" .. k, k, nil)
+				ROW.pics[k] = key :: any
+			end
+			if not ROW.pics[k] and final then ROW.broken = true end
+			return ROW.pics[k]
+		end
+		pcall(function() vise.events.on("bhm_heist_row", function(d: any)
+			if type(d) ~= "table" then return end
+			local was = ROW.ok
+			ROW.ok, ROW.heard = d.ok == true, true
+			local s = type(d["in"]) == "string" and d["in"] or ""
+			for k, letter in LETTER do ROW.inn[k] = ROW.ok and string.find(s, letter, 1, true) ~= nil end
+			if was ~= ROW.ok then
+				ROW.wait, LOGN.n = 0, 0
+				log_("badges in the game's icon row: " .. (ROW.ok and "on" or "off"))
+			end
+			if ROW.ok and s ~= ROW.placed then
+				ROW.placed = s
+				pcall(vise.log, "[bhm] badges: in the game's icon row now: " .. (s == "" and "none" or s))
+				if s ~= "" then ROW.waited = 0 end
+			end
+		end) end)
+		local function row_send(dt: number, st: any)
+			if CFG.badge_row == "old" then
+				if not ROW.told then -- once: the plugin takes its row hooks out
+					ROW.told = true
+					pcall(vise.events.emit, "bhm_heist", { row = "0" })
+				end
+				return
+			end
+			ROW.wait -= dt
+			ROW.ov_wait -= dt
+			if st ~= nil then -- why not in the row yet (logged once per reason)
+				ROW.waited += dt
+				if not ROW.heard and ROW.waited > 5 then
+					row_note("plugin", "no answer from bhm-heist.asi about the icon row (missing or older plugin): drawn by the script next to the row")
+				elseif ROW.heard and not ROW.ok and ROW.waited > 5 then
+					row_note("off", "bhm-heist.asi says the icon row is not available (see its 'icon row:' lines): drawn by the script next to the row")
+				elseif ROW.ok and ROW.said ~= "" and ROW.placed == "" and ROW.waited > 4 then
+					row_note("hidden", "asked for places in the game's icon row (" .. ROW.said:gsub("=0x%x+", "") .. ") but none taken yet: the game shows its heat icons only with heat or stars; drawn by the script next to the row until then")
+				end
+			else
+				ROW.waited = 0
+			end
+			local cur, any = ROW.cur, false
+			for _, k in ROW_ORDER do
+				local on = st ~= nil and ROW.ok and not ROW.broken and ((k == "drill" and st.drill ~= nil) or (k ~= "drill" and st[k] == true))
+				local key = on and row_key(k, st.drill) or nil
+				if key ~= cur[k] then cur[k], ROW.wait = key, 0 end
+				any = any or key ~= nil
+			end
+			if ROW.wait > 0 then return end
+			ROW.wait = ROW.heard and 1.0 or 2.0
+			if not any and ROW.heard and ROW.said == "" then return end -- nothing to say, and the plugin knows
+			local parts = ROW.parts
+			table.clear(parts)
+			for _, k in ROW_ORDER do
+				if cur[k] then parts[#parts + 1] = LETTER[k] .. "=" .. cur[k] end
+			end
+			ROW.said = table.concat(parts, ";") -- sent again every second while there are badges: the plugin drops them after 3 s of silence
+			pcall(vise.events.emit, "bhm_heist", { rw = ROW.said, rq = not ROW.heard and "1" or nil })
+		end
 		UI.hud(function(dt: number)
+			pcall(row_send, dt or 0, STATUS.badges)
 			local st = STATUS.badges
 			if STATUS.preview then st = PREVIEW end
 			local want = WANT
@@ -651,9 +853,22 @@ if UI then
 			STATUS.badge_h = 0
 			local x = Draw.width() - 22 - size - (CFG.badge_dx or 0)
 			local y = 118 + (CFG.badge_dy or 0)
+			local in_row = CFG.badge_row ~= "old" and ROW.ok and not STATUS.preview
+			if CFG.badge_row ~= "old" and not STATUS.preview then
+				-- not (yet) in the game's row: drawn on the row's own line, left of the game's icons, same size and spacing
+				-- (the row's geometry at 1080: right edge W - 32, places 26 wide every 34, top 67 under the stars, 31
+				-- without them). One place is kept for the game's camera icon, plus one for each badge the game draws.
+				local placed = 0
+				for _, k in ORDER do
+					if in_row and ROW.inn[k] then placed += 1 end
+				end
+				size, gap = 26, 8
+				x = Draw.width() - 32 - size - 34 * (1 + placed) - (CFG.badge_dx or 0)
+				y = (STATUS.stars and 67 or 31) + (CFG.badge_dy or 0)
+			end
 			for _, k in ORDER do
 				local a = B.a[k]
-				if a > 0.01 then
+				if a > 0.01 and not (in_row and ROW.inn[k]) then
 					local charges = st and st.drill
 					local disc = (k == "drill" and type(charges) == "number" and charges > 0) and GREY or RED
 					Draw.shape("circle", x, y, size, size, fade(F1, RIM, a))
@@ -665,12 +880,13 @@ if UI then
 						Draw.image(p, x + (size - gs) / 2, y + (size - gs) / 2, gs, gs, fade(F3, WHITE, a), BUV)
 					end
 					if k == "drill" and type(charges) == "number" then
-						local cs = 14
+						local cs = size == 30 and 14 or 12
 						local chx, chy = x + size - cs + 3, y + size - cs + 3
 						Draw.shape("circle", chx, chy, cs, cs, fade(F1, RIM, a))
 						Draw.shape("circle", chx + 1.5, chy + 1.5, cs - 3, cs - 3, fade(F3, WHITE, a))
 						fade(F4, RIM, a)
-						Draw.text(charges < 0 and "-" or tostring(charges), chx + cs / 2, chy + cs / 2 - 4.5, CHIP)
+						local chip = size == 30 and CHIP or CHIP_ROW
+						Draw.text(charges < 0 and "-" or tostring(charges), chx + cs / 2, chy + cs / 2 - chip.size * 0.35, chip)
 					end
 					x -= (size + gap) * a
 				end
@@ -2685,7 +2901,7 @@ function SLOW.nat_say(blip: number, bag: boolean): ()
 		log_(string.format("map card: $%d on the tables", sum))
 	end
 	pcall(vise.events.emit, "bhm_heist", { stoff = "E00", ston = SLOW.REST.closed and "800" or "0", worth = h(w and w.id or 0), loat = h(w and w.lo_at or 0), hiat = h(w and w.hi_at or 0), lo = h(w and w.put(sum) or 0), hi = h(w and w.put(sum) or 0), blip = h(e and blip or 0), place = h(e and e.loc or 0), name = h(SLOW.MARK.name), desc = h(T.worded and T.desc or 0x39A0AD05),
-		lit = h(T.lit), bag = bag and "1" or "0", group = h(SLOW.bag_group()), here = SLOW.CLOSED_TIP.near and blip ~= 0 and "1" or "0", hello = not T.here and "1" or nil })
+		lit = h(T.lit), bag = bag and "1" or "0", group = h(SLOW.bag_group()), here = SLOW.CLOSED_TIP.near and blip ~= 0 and "1" or "0", hello = not T.here and "1" or nil, row = not T.here and (CFG.badge_row == "game" and "1" or "0") or nil })
 end
 SLOW.REST = { words = "Sinfrontera National Bank is closed after a robbery. Come back in a few days." } :: any
 function SLOW.game_minute(): number?
@@ -4902,6 +5118,7 @@ vise.on_tick(function(dt: number)
 				SLOW.badges.alarm = not S.alarm_off[bvi]
 				SLOW.badges.cctv = (not S.footage_off[bvi]) and bv.server ~= nil
 				SLOW.badges.drill = CFG.kit_required and (KIT.drill and KIT.charges or -1) or nil
+				STATUS.stars = type(w) == "number" and w > 0
 				STATUS.badges = SLOW.badges
 			else
 				lines[#lines + 1] = { "Alarm", S.alarm_off[bvi] and "Cut" or "Armed", not S.alarm_off[bvi] }

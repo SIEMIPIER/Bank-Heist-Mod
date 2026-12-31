@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **New, off by default: the bank badges in the game's own icon row** under the wanted stars (`badge_row = "game"`). Each
+  badge borrows a place of that row the game is not using and the HUD draws it itself, in its own layer, size and spacing;
+  the game gets the place back the moment it needs it, and nothing of the wanted or heat logic changes. The game shows
+  those places only while you have heat (stars); until then the script draws the badges on the same line, left of the
+  game's icons, so they move with the stars instead of covering the ammo. Needs `bhm-heist.asi` 0.8.0; without it, or if
+  its checks fail, the script draws them there too. With `badge_row = "old"` (the default) nothing changes and the plugin
+  takes its row hooks out. The pictures come from `badges.png` (`scripts\lib\bhm_badge_art.luau`, made by
+  `tools\badge-art\make_badge_art.py`).
+
 ## 1.1.5
 
 New: **nine more banks.** Two Fleecas, three Lombanks, two ShoreFronts, Gibson Brothers in Capri and Druthers in Belleville.
